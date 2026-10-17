@@ -153,13 +153,14 @@
   {
    "fieldname": "section_ai",
    "fieldtype": "Section Break",
-   "label": "Voice / AI (Phase 2)"
+   "label": "Handwriting"
   },
   {
    "fieldname": "raw_transcription",
    "fieldtype": "Long Text",
    "label": "Raw Transcription",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "handwriting_image",
@@ -192,7 +193,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 00:00:00.000000",
+ "modified": "2026-10-17 21:30:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Clinical Note",

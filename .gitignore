@@ -1,0 +1,27 @@
+# raw source dumps (use medicine/data/egyptian_medicines.csv instead)
+/eg_drugs.csv
+/egyptian-drugs.csv
+/eg_drugs.json
+/egyptian-drugs.json
+
+*.pyc
+*.py~
+.DS_Store
+conf.py
+latest_updates.json
+.wnf-lang-status
+*.egg-info
+dist/
+nobatgy/public/dist
+nobatgy/docs/current
+*.swp
+*.swo
+__pycache__
+*~
+.idea/
+.vscode/
+.helix/
+node_modules/
+.backportrc.json
+# Aider AI Chat
+.aider*

@@ -1,0 +1,28 @@
+{
+ "content": null,
+ "creation": "2026-10-17 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "modified": "2026-10-17 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Nobatgy",
+ "name": "doctor_dashboard",
+ "owner": "Administrator",
+ "page_name": "doctor_dashboard",
+ "roles": [
+  {
+   "role": "Nobatgy Doctor"
+  },
+  {
+   "role": "Nobatgy Clinic Admin"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Doctor Dashboard"
+}

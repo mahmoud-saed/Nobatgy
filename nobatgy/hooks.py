@@ -1,0 +1,37 @@
+app_name = "nobatgy"
+app_title = "Nobatgy"
+app_publisher = "Nobatgy"
+app_description = "Clinic Management SaaS for Egyptian clinics"
+app_email = "hello@nobatgy.com"
+app_license = "mit"
+
+# Standalone clinic app — Frappe only. Never depend on ERPNext or Healthcare.
+required_apps = []
+
+use_json_request_body = True
+
+add_to_apps_screen = [
+	{
+		"name": "nobatgy",
+		"logo": "/assets/nobatgy/images/nobatgy.svg",
+		"title": "Nobatgy",
+		"route": "/app/nobatgy",
+	}
+]
+
+app_include_css = "/assets/nobatgy/css/nobatgy.css"
+app_include_js = "/assets/nobatgy/js/nobatgy.js"
+
+after_install = "nobatgy.install.after_install"
+after_migrate = "nobatgy.install.after_migrate"
+
+# Phase 4 will register WhatsApp reminder jobs here.
+# scheduler_events = {
+# 	"hourly": ["nobatgy.messaging.reminders.send_due_reminders"],
+# }
+
+# Automatically update python controller files with type annotations for this app.
+export_python_type_annotations = True
+
+# Require all whitelisted methods to have type annotations
+require_type_annotated_api_methods = True

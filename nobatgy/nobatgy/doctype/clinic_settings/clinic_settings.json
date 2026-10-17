@@ -1,0 +1,131 @@
+{
+ "actions": [],
+ "creation": "2026-10-17 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "defaults_section",
+  "default_clinic",
+  "column_break_1",
+  "currency",
+  "queue_section",
+  "allow_multiple_inside",
+  "column_break_2",
+  "reminder_hours_before",
+  "integrations_section",
+  "speech_to_text_provider",
+  "llm_provider",
+  "column_break_3",
+  "whatsapp_provider"
+ ],
+ "fields": [
+  {
+   "fieldname": "defaults_section",
+   "fieldtype": "Section Break",
+   "label": "Defaults"
+  },
+  {
+   "fieldname": "default_clinic",
+   "fieldtype": "Link",
+   "label": "Default Clinic",
+   "options": "Clinic"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "default": "EGP",
+   "read_only": 1
+  },
+  {
+   "fieldname": "queue_section",
+   "fieldtype": "Section Break",
+   "label": "Queue"
+  },
+  {
+   "fieldname": "allow_multiple_inside",
+   "fieldtype": "Check",
+   "label": "Allow Multiple Patients Inside Same Doctor",
+   "default": "0",
+   "description": "When unchecked, only one appointment may be Inside per doctor."
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reminder_hours_before",
+   "fieldtype": "Int",
+   "label": "WhatsApp Reminder Hours Before",
+   "default": "24",
+   "description": "Used in Phase 4 messaging."
+  },
+  {
+   "fieldname": "integrations_section",
+   "fieldtype": "Section Break",
+   "label": "Integrations (Phase 2+)"
+  },
+  {
+   "fieldname": "speech_to_text_provider",
+   "fieldtype": "Data",
+   "label": "Speech-to-Text Provider"
+  },
+  {
+   "fieldname": "llm_provider",
+   "fieldtype": "Data",
+   "label": "LLM Provider"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "whatsapp_provider",
+   "fieldtype": "Data",
+   "label": "WhatsApp Provider"
+  }
+ ],
+ "idx": 0,
+ "links": [],
+ "modified": "2026-10-17 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Nobatgy",
+ "name": "Clinic Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "report": 1,
+   "share": 1
+  },
+  {
+   "role": "Nobatgy Clinic Admin",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 0,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "report": 1,
+   "share": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "issingle": 1
+}

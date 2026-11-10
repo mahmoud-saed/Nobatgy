@@ -44,6 +44,58 @@ frappe.ui.form.on('Patient', {
 					},
 				});
 			}, __('Share'));
+
+			if (frm.doc.family_account) {
+				frm.add_custom_button(__('Open Family Account'), () => {
+					frappe.set_route('Form', 'Family Account', frm.doc.family_account);
+				}, __('Family'));
+				frm.add_custom_button(__('Show Family Members'), () => {
+					frappe.call({
+						method: 'nobatgy.api.family.get_family_members',
+						args: { patient: frm.doc.name },
+						callback(r) {
+							const rows = r.message || [];
+							if (!rows.length) {
+								frappe.msgprint(__('No family members linked.'));
+								return;
+							}
+							const html = rows
+								.map(
+									(m) =>
+										`<li><strong>${frappe.utils.escape_html(m.patient_name)}</strong>` +
+										` — ${frappe.utils.escape_html(m.relationship || '')}` +
+										(m.is_self ? ` (${__('this patient')})` : '') +
+										`</li>`
+								)
+								.join('');
+							frappe.msgprint({
+								title: __('Family Members'),
+								message: `<ul>${html}</ul>`,
+								indicator: 'blue',
+							});
+						},
+					});
+				}, __('Family'));
+				frm.add_custom_button(__('Remove from Family'), () => {
+					frappe.confirm(__('Remove this patient from the family account?'), () => {
+						frappe.call({
+							method: 'nobatgy.api.family.remove_from_family',
+							args: { family: frm.doc.family_account, patient: frm.doc.name },
+							freeze: true,
+							callback() {
+								frm.reload_doc();
+							},
+						});
+					});
+				}, __('Family'));
+			} else {
+				frm.add_custom_button(__('Create Family Account'), () => {
+					create_family_dialog(frm);
+				}, __('Family'));
+				frm.add_custom_button(__('Add to Existing Family'), () => {
+					add_to_existing_family_dialog(frm);
+				}, __('Family'));
+			}
 		}
 	},
 	first_name: set_full_name,
@@ -54,4 +106,96 @@ frappe.ui.form.on('Patient', {
 function set_full_name(frm) {
 	const parts = [frm.doc.first_name, frm.doc.middle_name, frm.doc.last_name].filter(Boolean);
 	frm.set_value('patient_name', parts.join(' '));
+}
+
+function create_family_dialog(frm) {
+	const d = new frappe.ui.Dialog({
+		title: __('Create Family Account'),
+		fields: [
+			{
+				fieldname: 'family_title',
+				fieldtype: 'Data',
+				label: __('Family Title'),
+				default: __('{0} Family', [frm.doc.patient_name || frm.doc.name]),
+				reqd: 1,
+			},
+			{
+				fieldname: 'primary_mobile',
+				fieldtype: 'Data',
+				label: __('Primary Mobile'),
+				default: frm.doc.mobile,
+				reqd: 1,
+				options: 'Phone',
+			},
+			{
+				fieldname: 'relationship',
+				fieldtype: 'Select',
+				label: __('Relationship'),
+				options: 'Self\nSpouse\nSon\nDaughter\nFather\nMother\nSibling\nOther',
+				default: 'Self',
+			},
+		],
+		primary_action_label: __('Create'),
+		primary_action(values) {
+			frappe.call({
+				method: 'nobatgy.api.family.create_family_for_patient',
+				args: {
+					patient: frm.doc.name,
+					family_title: values.family_title,
+					primary_mobile: values.primary_mobile,
+					relationship: values.relationship,
+					clinic: frm.doc.clinic,
+				},
+				freeze: true,
+				callback(r) {
+					d.hide();
+					if (r.message && r.message.family) {
+						frappe.show_alert({ message: __('Family account created'), indicator: 'green' });
+						frm.reload_doc();
+					}
+				},
+			});
+		},
+	});
+	d.show();
+}
+
+function add_to_existing_family_dialog(frm) {
+	const d = new frappe.ui.Dialog({
+		title: __('Add to Family Account'),
+		fields: [
+			{
+				fieldname: 'family',
+				fieldtype: 'Link',
+				label: __('Family Account'),
+				options: 'Family Account',
+				reqd: 1,
+			},
+			{
+				fieldname: 'relationship',
+				fieldtype: 'Select',
+				label: __('Relationship'),
+				options: 'Self\nSpouse\nSon\nDaughter\nFather\nMother\nSibling\nOther',
+				default: 'Other',
+				reqd: 1,
+			},
+		],
+		primary_action_label: __('Add'),
+		primary_action(values) {
+			frappe.call({
+				method: 'nobatgy.api.family.add_to_family',
+				args: {
+					family: values.family,
+					patient: frm.doc.name,
+					relationship: values.relationship,
+				},
+				freeze: true,
+				callback() {
+					d.hide();
+					frm.reload_doc();
+				},
+			});
+		},
+	});
+	d.show();
 }

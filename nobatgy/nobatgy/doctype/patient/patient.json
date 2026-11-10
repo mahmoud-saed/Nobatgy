@@ -133,10 +133,12 @@
    "label": "Family"
   },
   {
+   "description": "Managed via Family buttons — mirrored from Family Account members.",
    "fieldname": "family_account",
    "fieldtype": "Link",
    "label": "Family Account",
-   "options": "Family Account"
+   "options": "Family Account",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_3",

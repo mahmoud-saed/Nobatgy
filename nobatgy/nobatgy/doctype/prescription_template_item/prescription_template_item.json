@@ -6,6 +6,7 @@
  "field_order": [
   "medicine",
   "medicine_name",
+  "route",
   "dose",
   "frequency",
   "duration",
@@ -28,29 +29,45 @@
    "in_list_view": 1
   },
   {
-   "fieldname": "dose",
-   "fieldtype": "Data",
-   "label": "Dose",
+   "default": "Oral",
+   "fieldname": "route",
+   "fieldtype": "Select",
+   "label": "Route",
+   "options": "\nOral\nTopical\nInhalation\nInjection (IM)\nInjection (IV)\nInjection (SC)\nEye drops\nEar drops\nNasal\nRectal\nVaginal\nOther",
    "in_list_view": 1
   },
   {
+   "description": "Pick a common dose or type a custom value.",
+   "fieldname": "dose",
+   "fieldtype": "Autocomplete",
+   "label": "Dose",
+   "options": "1/2 tablet\n1 tablet\n2 tablets\n1 capsule\n2 capsules\n2.5 ml\n5 ml\n10 ml\n15 ml\n1 sachet\n1 drop\n2 drops\n1 puff\n2 puffs\n1 ampule\nApply thinly\n1 application",
+   "in_list_view": 1
+  },
+  {
+   "description": "How often the patient takes this medicine.",
    "fieldname": "frequency",
-   "fieldtype": "Data",
+   "fieldtype": "Autocomplete",
    "label": "Frequency",
+   "options": "Once daily (OD)\nTwice daily (BD)\nThree times daily (TDS)\nFour times daily (QID)\nEvery 6 hours\nEvery 8 hours\nEvery 12 hours\nEvery other day\nOnce weekly\nAs needed (PRN)\nAt bedtime (HS)",
    "in_list_view": 1
   },
   {
    "fieldname": "duration",
-   "fieldtype": "Data",
+   "fieldtype": "Autocomplete",
    "label": "Duration",
+   "options": "3 days\n5 days\n7 days\n10 days\n14 days\n21 days\n1 month\n2 months\n3 months\nContinuous\nUntil finished",
    "in_list_view": 1
   },
   {
    "fieldname": "timing",
-   "fieldtype": "Data",
-   "label": "Timing"
+   "fieldtype": "Autocomplete",
+   "label": "Timing",
+   "options": "Before meals\nAfter meals\nWith meals\nOn empty stomach\nMorning\nNoon\nEvening\nAt bedtime\nMorning and evening",
+   "in_list_view": 1
   },
   {
+   "description": "Extra patient-facing notes (e.g. shake well, avoid driving).",
    "fieldname": "instructions",
    "fieldtype": "Small Text",
    "label": "Patient Instructions"
@@ -58,7 +75,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 21:00:00.000000",
+ "modified": "2026-11-10 14:15:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Prescription Template Item",

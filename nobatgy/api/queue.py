@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Nobatgy and contributors
 # For license information, please see license.txt
 
-"""Reception-controlled queue APIs (FR-01, FR-03, FR-06)."""
+"""Queue APIs — reception-controlled by default; optional doctor call-next (FR-01, FR-03, FR-06)."""
 
 from __future__ import annotations
 
@@ -14,9 +14,16 @@ ALLOWED_TRANSITIONS = {
 	"Booked": {"Waiting", "Cancelled", "No-show"},
 	"Waiting": {"Inside", "Cancelled", "No-show", "Booked"},
 	"Inside": {"Done", "Waiting", "Cancelled"},
-	"Done": set(),
-	"Cancelled": set(),
+	# Undo paths for reception mistakes / quick corrections.
+	"Done": {"Inside"},
+	"Cancelled": {"Booked"},
 	"No-show": {"Waiting", "Booked"},
+}
+
+# Doctor may only move Waiting → Inside and Inside → Done / Waiting (send back).
+DOCTOR_ALLOWED_TRANSITIONS = {
+	"Waiting": {"Inside"},
+	"Inside": {"Done", "Waiting"},
 }
 
 
@@ -28,6 +35,71 @@ def _require_reception() -> None:
 
 def _doctor_for_user() -> str | None:
 	return frappe.db.get_value("Doctor", {"user": frappe.session.user, "status": "Active"}, "name")
+
+
+def doctor_queue_control_enabled() -> bool:
+	value = frappe.db.get_single_value("Clinic Settings", "doctor_can_call_next")
+	# Default on when unset so clinics get the feature after deploy.
+	return value is None or bool(int(value))
+
+
+def _require_doctor_queue_actor(appointment_doctor: str | None = None) -> str | None:
+	if not doctor_queue_control_enabled():
+		frappe.throw(
+			_("Doctor queue control is disabled in Clinic Settings"),
+			frappe.PermissionError,
+		)
+
+	roles = set(frappe.get_roles())
+	doctor = _doctor_for_user()
+	is_admin = bool(roles.intersection({"System Manager", "Nobatgy Clinic Admin"}))
+
+	if not doctor and not is_admin:
+		frappe.throw(_("No Doctor profile linked to your user"), frappe.PermissionError)
+
+	if appointment_doctor and doctor and appointment_doctor != doctor and not is_admin:
+		frappe.throw(_("You can only manage patients assigned to you"), frappe.PermissionError)
+
+	return doctor
+
+
+def _apply_queue_status(doc, queue_status: str) -> None:
+	current = doc.queue_status
+	allowed = ALLOWED_TRANSITIONS.get(current, set())
+	if queue_status != current and queue_status not in allowed:
+		frappe.throw(_("Cannot move from {0} to {1}").format(current, queue_status))
+
+	if queue_status == "Inside":
+		_ensure_single_inside(doc)
+
+	doc.queue_status = queue_status
+	now = now_datetime()
+	if queue_status == "Waiting" and not doc.arrival_time:
+		doc.arrival_time = now
+	if queue_status == "Inside":
+		doc.called_in_time = now
+		doc.completed_time = None
+	if queue_status == "Done":
+		doc.completed_time = now
+	if queue_status == "Booked":
+		doc.arrival_time = None
+		doc.called_in_time = None
+		doc.completed_time = None
+	if queue_status == "Waiting" and current in ("Inside", "No-show", "Done"):
+		doc.called_in_time = None
+		doc.completed_time = None
+
+	doc.save()
+
+	if queue_status == "Waiting":
+		from nobatgy.patient_services.queue_link import on_appointment_waiting
+
+		on_appointment_waiting(doc.name)
+
+	if queue_status == "No-show":
+		from nobatgy.messaging.hooks import on_appointment_no_show
+
+		on_appointment_no_show(doc.name)
 
 
 @frappe.whitelist()
@@ -51,6 +123,10 @@ def get_reception_board(doctor: str | None = None, on_date: str | None = None) -
 			"appointment_time",
 			"consultation_type",
 			"consultation_price",
+			"payment_method",
+			"payment_status",
+			"discount_amount",
+			"amount_due",
 			"queue_status",
 			"arrival_time",
 			"queue_number",
@@ -83,36 +159,25 @@ def set_queue_status(appointment: str, queue_status: str) -> dict:
 		frappe.throw(_("Invalid queue status: {0}").format(queue_status))
 
 	doc = frappe.get_doc("Appointment", appointment)
-	current = doc.queue_status
-	allowed = ALLOWED_TRANSITIONS.get(current, set())
-	if queue_status != current and queue_status not in allowed:
-		frappe.throw(_("Cannot move from {0} to {1}").format(current, queue_status))
-
-	if queue_status == "Inside":
-		_ensure_single_inside(doc)
-
-	doc.queue_status = queue_status
-	now = now_datetime()
-	if queue_status == "Waiting" and not doc.arrival_time:
-		doc.arrival_time = now
-	if queue_status == "Inside":
-		doc.called_in_time = now
-	if queue_status == "Done":
-		doc.completed_time = now
-
-	doc.save()
-
-	if queue_status == "Waiting":
-		from nobatgy.patient_services.queue_link import on_appointment_waiting
-
-		on_appointment_waiting(doc.name)
-
-	if queue_status == "No-show":
-		from nobatgy.messaging.hooks import on_appointment_no_show
-
-		on_appointment_no_show(doc.name)
-
+	_apply_queue_status(doc, queue_status)
 	return {"name": doc.name, "queue_status": doc.queue_status}
+
+
+@frappe.whitelist()
+def set_payment_status(appointment: str, payment_status: str) -> dict:
+	"""Reception quick toggle for Paid / Unpaid / Partial."""
+	_require_reception()
+	if payment_status not in ("Unpaid", "Paid", "Partial"):
+		frappe.throw(_("Invalid payment status: {0}").format(payment_status))
+
+	doc = frappe.get_doc("Appointment", appointment)
+	doc.payment_status = payment_status
+	doc.save()
+	return {
+		"name": doc.name,
+		"payment_status": doc.payment_status,
+		"paid_on": str(doc.paid_on) if doc.paid_on else None,
+	}
 
 
 def _ensure_single_inside(doc) -> None:
@@ -171,7 +236,7 @@ def get_doctor_board() -> dict:
 	waiting = frappe.get_all(
 		"Appointment",
 		filters={**filters_base, "queue_status": "Waiting"},
-		fields=["name", "patient", "patient_name", "queue_number", "appointment_time"],
+		fields=["name", "patient", "patient_name", "queue_number", "appointment_time", "doctor", "clinic"],
 		order_by="queue_number asc, creation asc",
 		limit_page_length=50,
 	)
@@ -192,4 +257,81 @@ def get_doctor_board() -> dict:
 		"current": current[0] if current else None,
 		"waiting": waiting,
 		"recent_notes": recent_notes,
+		"doctor_can_call_next": doctor_queue_control_enabled(),
+		"allow_multiple_inside": bool(
+			int(frappe.db.get_single_value("Clinic Settings", "allow_multiple_inside") or 0)
+		),
 	}
+
+
+@frappe.whitelist()
+def doctor_call_patient(appointment: str) -> dict:
+	"""Doctor picks a Waiting patient and moves them Inside."""
+	doc = frappe.get_doc("Appointment", appointment)
+	_require_doctor_queue_actor(doc.doctor)
+
+	if doc.queue_status != "Waiting":
+		frappe.throw(_("Only Waiting patients can be called in"))
+
+	allowed = DOCTOR_ALLOWED_TRANSITIONS.get(doc.queue_status, set())
+	if "Inside" not in allowed:
+		frappe.throw(_("Cannot call this patient in"))
+
+	_apply_queue_status(doc, "Inside")
+	return {"name": doc.name, "queue_status": doc.queue_status, "patient": doc.patient}
+
+
+@frappe.whitelist()
+def doctor_call_next() -> dict:
+	"""Call the next Waiting patient (lowest queue number) for this doctor."""
+	doctor = _require_doctor_queue_actor()
+	filters: dict = {"appointment_date": today(), "queue_status": "Waiting"}
+	if doctor:
+		filters["doctor"] = doctor
+
+	nxt = frappe.get_all(
+		"Appointment",
+		filters=filters,
+		fields=["name", "doctor"],
+		order_by="queue_number asc, creation asc",
+		limit_page_length=1,
+	)
+	if not nxt:
+		frappe.throw(_("No patients Waiting"))
+
+	return doctor_call_patient(nxt[0].name)
+
+
+@frappe.whitelist()
+def doctor_finish_current(appointment: str | None = None) -> dict:
+	"""Mark the current Inside patient as Done (or send a specific Inside appointment to Done)."""
+	doctor = _require_doctor_queue_actor()
+
+	if appointment:
+		doc = frappe.get_doc("Appointment", appointment)
+		_require_doctor_queue_actor(doc.doctor)
+	else:
+		filters: dict = {"appointment_date": today(), "queue_status": "Inside"}
+		if doctor:
+			filters["doctor"] = doctor
+		rows = frappe.get_all("Appointment", filters=filters, pluck="name", limit_page_length=1)
+		if not rows:
+			frappe.throw(_("No patient currently Inside"))
+		doc = frappe.get_doc("Appointment", rows[0])
+
+	if doc.queue_status != "Inside":
+		frappe.throw(_("Only an Inside patient can be finished"))
+
+	_apply_queue_status(doc, "Done")
+	return {"name": doc.name, "queue_status": doc.queue_status}
+
+
+@frappe.whitelist()
+def doctor_send_back_to_waiting(appointment: str) -> dict:
+	"""Doctor returns an Inside patient to Waiting (e.g. stepped out)."""
+	doc = frappe.get_doc("Appointment", appointment)
+	_require_doctor_queue_actor(doc.doctor)
+	if doc.queue_status != "Inside":
+		frappe.throw(_("Only an Inside patient can be sent back to Waiting"))
+	_apply_queue_status(doc, "Waiting")
+	return {"name": doc.name, "queue_status": doc.queue_status}

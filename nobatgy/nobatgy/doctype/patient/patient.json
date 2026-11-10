@@ -14,16 +14,32 @@
   "dob",
   "national_id",
   "status",
+  "section_demographics",
+  "blood_group",
+  "marital_status",
+  "column_break_demo",
+  "governorate",
+  "preferred_language",
   "section_contact",
   "mobile",
   "mobile_normalized",
   "column_break_2",
   "email",
   "clinic",
+  "section_phones",
+  "phones",
   "section_family",
   "family_account",
   "column_break_3",
   "whatsapp_consent",
+  "section_insurance",
+  "has_insurance",
+  "insurance_provider",
+  "column_break_ins",
+  "insurance_policy_number",
+  "insurance_member_id",
+  "insurance_card",
+  "insurance_notes",
   "section_notes",
   "medical_history_summary"
  ],
@@ -68,7 +84,8 @@
    "fieldname": "sex",
    "fieldtype": "Select",
    "label": "Sex",
-   "options": "\nMale\nFemale\nOther"
+   "options": "\nMale\nFemale\nOther",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "dob",
@@ -87,7 +104,45 @@
    "label": "Status",
    "options": "Active\nInactive",
    "default": "Active",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "section_demographics",
+   "fieldtype": "Section Break",
+   "label": "Demographics"
+  },
+  {
+   "fieldname": "blood_group",
+   "fieldtype": "Select",
+   "label": "Blood Group",
+   "options": "\nA+\nA-\nB+\nB-\nAB+\nAB-\nO+\nO-\nUnknown",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "marital_status",
+   "fieldtype": "Select",
+   "label": "Marital Status",
+   "options": "\nSingle\nMarried\nDivorced\nWidowed\nOther",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_demo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "governorate",
+   "fieldtype": "Select",
+   "label": "Governorate",
+   "options": "\nCairo\nGiza\nAlexandria\nDakahlia\nRed Sea\nBeheira\nFayoum\nGharbia\nIsmailia\nMenofia\nMinya\nQaliubiya\nNew Valley\nSuez\nAswan\nAssiut\nBeni Suef\nPort Said\nDamietta\nSharkia\nSouth Sinai\nKafr El Sheikh\nMatrouh\nQena\nNorth Sinai\nSohag\nLuxor",
+   "in_standard_filter": 1
+  },
+  {
+   "default": "Arabic",
+   "fieldname": "preferred_language",
+   "fieldtype": "Select",
+   "label": "Preferred Language",
+   "options": "\nArabic\nEnglish\nOther"
   },
   {
    "fieldname": "section_contact",
@@ -95,9 +150,10 @@
    "label": "Contact"
   },
   {
+   "description": "Mirrored from the primary row in Additional Phones.",
    "fieldname": "mobile",
    "fieldtype": "Data",
-   "label": "Mobile",
+   "label": "Primary Mobile",
    "options": "Phone",
    "reqd": 1,
    "in_list_view": 1,
@@ -128,6 +184,18 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "section_phones",
+   "fieldtype": "Section Break",
+   "label": "Additional Phones"
+  },
+  {
+   "description": "Add WhatsApp, home, or work numbers. Mark one as Primary — it syncs to Primary Mobile.",
+   "fieldname": "phones",
+   "fieldtype": "Table",
+   "label": "Phones",
+   "options": "Patient Phone"
+  },
+  {
    "fieldname": "section_family",
    "fieldtype": "Section Break",
    "label": "Family"
@@ -152,6 +220,54 @@
    "description": "Patient consents to WhatsApp clinic messages."
   },
   {
+   "collapsible": 1,
+   "fieldname": "section_insurance",
+   "fieldtype": "Section Break",
+   "label": "Insurance"
+  },
+  {
+   "default": "0",
+   "fieldname": "has_insurance",
+   "fieldtype": "Check",
+   "label": "Has Insurance",
+   "in_standard_filter": 1
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_provider",
+   "fieldtype": "Autocomplete",
+   "label": "Insurance Provider",
+   "options": "AXA\nAllianz\nBupa Egypt\nIntact\nMednet\nMedright\nMetLife\nMisr Insurance\nNextCare\nOther"
+  },
+  {
+   "fieldname": "column_break_ins",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_policy_number",
+   "fieldtype": "Data",
+   "label": "Policy Number"
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_member_id",
+   "fieldtype": "Data",
+   "label": "Member / Card ID"
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_card",
+   "fieldtype": "Attach",
+   "label": "Insurance Card / Document"
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_notes",
+   "fieldtype": "Small Text",
+   "label": "Insurance Notes"
+  },
+  {
    "fieldname": "section_notes",
    "fieldtype": "Section Break",
    "label": "Notes"
@@ -164,7 +280,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 00:00:00.000000",
+ "modified": "2026-11-10 14:30:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Patient",

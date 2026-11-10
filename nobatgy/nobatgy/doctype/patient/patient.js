@@ -1,6 +1,12 @@
 frappe.ui.form.on('Patient', {
 	refresh(frm) {
 		if (!frm.is_new()) {
+			frm.add_custom_button(__('Book Appointment'), () => {
+				frappe.new_doc('Appointment', {
+					patient: frm.doc.name,
+					clinic: frm.doc.clinic,
+				});
+			}).addClass('btn-primary');
 			frm.add_custom_button(__('Patient Timeline'), () => {
 				frappe.set_route('patient_timeline', frm.doc.name);
 			});
@@ -98,14 +104,79 @@ frappe.ui.form.on('Patient', {
 			}
 		}
 	},
-	first_name: set_full_name,
-	middle_name: set_full_name,
-	last_name: set_full_name,
+	first_name(frm) {
+		set_full_name(frm);
+		schedule_duplicate_check(frm);
+	},
+	middle_name(frm) {
+		set_full_name(frm);
+		schedule_duplicate_check(frm);
+	},
+	last_name(frm) {
+		set_full_name(frm);
+		schedule_duplicate_check(frm);
+	},
+	mobile(frm) {
+		schedule_duplicate_check(frm);
+	},
+	national_id(frm) {
+		schedule_duplicate_check(frm);
+	},
 });
 
 function set_full_name(frm) {
 	const parts = [frm.doc.first_name, frm.doc.middle_name, frm.doc.last_name].filter(Boolean);
 	frm.set_value('patient_name', parts.join(' '));
+}
+
+let _nobatgy_dup_timer = null;
+function schedule_duplicate_check(frm) {
+	if (_nobatgy_dup_timer) {
+		clearTimeout(_nobatgy_dup_timer);
+	}
+	_nobatgy_dup_timer = setTimeout(() => check_patient_duplicates(frm), 400);
+}
+
+function check_patient_duplicates(frm) {
+	if (!frm.doc.mobile && !frm.doc.national_id) {
+		return;
+	}
+	const parts = [frm.doc.first_name, frm.doc.middle_name, frm.doc.last_name].filter(Boolean);
+	frappe.call({
+		method: 'nobatgy.api.patient.check_duplicates',
+		args: {
+			patient_name: parts.join(' '),
+			mobile: frm.doc.mobile,
+			national_id: frm.doc.national_id,
+			exclude: frm.is_new() ? null : frm.doc.name,
+			family_account: frm.doc.family_account,
+		},
+		callback(r) {
+			const data = r.message || {};
+			const matches = data.matches || {};
+			if (data.blocking) {
+				const blockers = []
+					.concat(matches.national_id || [], matches.exact || [], matches.mobile || [])
+					.slice(0, 3);
+				const label = blockers.map((m) => `${m.patient_name} (${m.name})`).join(', ');
+				frm.dashboard.set_headline_alert(__('Duplicate phone / patient: {0}', [label]), 'red');
+				return;
+			}
+			if ((matches.mobile || []).length) {
+				const label = matches.mobile
+					.slice(0, 3)
+					.map((m) => `${m.patient_name} (${m.name})`)
+					.join(', ');
+				frm.dashboard.set_headline_alert(__('Shared family mobile with: {0}', [label]), 'orange');
+				return;
+			}
+			if (frm.dashboard.clear_headline) {
+				frm.dashboard.clear_headline();
+			} else {
+				frm.dashboard.set_headline_alert('');
+			}
+		},
+	});
 }
 
 function create_family_dialog(frm) {

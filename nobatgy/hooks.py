@@ -44,3 +44,9 @@ export_python_type_annotations = True
 
 # Require all whitelisted methods to have type annotations
 require_type_annotated_api_methods = True
+
+# React SPA (Doppio) — keep token www pages and WhatsApp page_renderer separate.
+website_route_rules = [
+	{"from_route": "/frontend/<path:app_path>", "to_route": "frontend"},
+	{"from_route": "/frontend", "to_route": "frontend"},
+]

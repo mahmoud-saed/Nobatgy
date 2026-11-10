@@ -153,12 +153,29 @@ def get_reception_board(doctor: str | None = None, on_date: str | None = None) -
 
 @frappe.whitelist()
 def set_queue_status(appointment: str, queue_status: str) -> dict:
-	"""Move an appointment through reception-controlled queue states."""
-	_require_reception()
+	"""Move an appointment through queue states (reception full control; doctor limited)."""
 	if queue_status not in QUEUE_STATUSES:
 		frappe.throw(_("Invalid queue status: {0}").format(queue_status))
 
 	doc = frappe.get_doc("Appointment", appointment)
+	roles = set(frappe.get_roles())
+	is_reception = bool(
+		roles.intersection({"System Manager", "Nobatgy Receptionist", "Nobatgy Clinic Admin"})
+	)
+	is_doctor = "Nobatgy Doctor" in roles
+
+	if is_reception:
+		pass
+	elif is_doctor:
+		_require_doctor_queue_actor(doc.doctor)
+		allowed = DOCTOR_ALLOWED_TRANSITIONS.get(doc.queue_status, set())
+		if queue_status != doc.queue_status and queue_status not in allowed:
+			frappe.throw(
+				_("Doctors can only move Waiting → Inside, or Inside → Done / Waiting")
+			)
+	else:
+		frappe.throw(_("Only reception or doctor staff can change the patient queue"), frappe.PermissionError)
+
 	_apply_queue_status(doc, queue_status)
 	return {"name": doc.name, "queue_status": doc.queue_status}
 

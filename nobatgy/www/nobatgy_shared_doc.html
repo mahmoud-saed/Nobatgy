@@ -1,0 +1,90 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block page_content %}
+<style>
+	.nobatgy-share {
+		max-width: 720px;
+		margin: 2rem auto;
+		padding: 0 1rem 3rem;
+		font-family: Georgia, "Times New Roman", serif;
+		color: #1a1a1a;
+	}
+	.nobatgy-share__brand {
+		font-size: 0.85rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: #5c6b73;
+		margin-bottom: 0.5rem;
+	}
+	.nobatgy-share h1 {
+		font-size: 1.75rem;
+		margin: 0 0 0.25rem;
+		font-weight: 600;
+	}
+	.nobatgy-share__meta {
+		color: #5c6b73;
+		margin-bottom: 1.75rem;
+		font-size: 0.95rem;
+	}
+	.nobatgy-share__section {
+		margin-bottom: 1.25rem;
+		padding-bottom: 1rem;
+		border-bottom: 1px solid #e6ebe8;
+	}
+	.nobatgy-share__section h2 {
+		font-size: 0.95rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: #3d4f5f;
+		margin: 0 0 0.4rem;
+	}
+	.nobatgy-share__section pre {
+		white-space: pre-wrap;
+		font-family: inherit;
+		margin: 0;
+		line-height: 1.5;
+	}
+	.nobatgy-share__error {
+		padding: 2rem 1rem;
+		text-align: center;
+		color: #5c6b73;
+	}
+	.nobatgy-share__expiry {
+		margin-top: 2rem;
+		font-size: 0.85rem;
+		color: #7a8a92;
+	}
+</style>
+
+<div class="nobatgy-share">
+	{% if status == "ok" %}
+		<div class="nobatgy-share__brand">{{ doc.clinic_name or "Nobatgy" }}</div>
+		<h1>{{ doc.title }}</h1>
+		<div class="nobatgy-share__meta">
+			{{ doc.patient_name }}
+			{% if doc.doctor_name %} · {{ doc.doctor_name }}{% endif %}
+			{% if doc.date %} · {{ doc.date }}{% endif %}
+		</div>
+
+		{% for section in doc.sections %}
+			{% if section.body %}
+			<div class="nobatgy-share__section">
+				<h2>{{ section.label }}</h2>
+				<pre>{{ section.body }}</pre>
+			</div>
+			{% endif %}
+		{% endfor %}
+
+		{% if doc.expires_on %}
+		<p class="nobatgy-share__expiry">{{ _("Link expires") }}: {{ doc.expires_on }}</p>
+		{% endif %}
+	{% else %}
+		<div class="nobatgy-share__error">
+			<h1>{{ title }}</h1>
+			<p>{{ message }}</p>
+		</div>
+	{% endif %}
+</div>
+{% endblock %}

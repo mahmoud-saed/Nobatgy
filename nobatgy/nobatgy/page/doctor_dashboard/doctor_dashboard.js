@@ -51,13 +51,24 @@ frappe.pages['doctor_dashboard'].on_page_load = function (wrapper) {
 					<div>${frappe.utils.escape_html(row.patient_mobile || '')}</div>
 					<div class="text-muted small">${row.consultation_type || ''} · ${row.consultation_price || ''} EGP · #${row.queue_number || '-'}</div>
 				</div>
-				<div style="display:flex; gap:8px; align-items:flex-start;">
+				<div style="display:flex; gap:8px; align-items:flex-start; flex-wrap:wrap;">
 					<button class="btn btn-primary btn-sm" id="open-note">${__('Open / Create Note')}</button>
+					<button class="btn btn-default btn-sm" id="open-rx">${__('Prescription')}</button>
+					<button class="btn btn-default btn-sm" id="open-timeline">${__('Timeline')}</button>
 					<button class="btn btn-default btn-sm" id="open-patient">${__('Patient Record')}</button>
 				</div>
 			</div>
 		`);
 		el.find('#open-patient').on('click', () => frappe.set_route('Form', 'Patient', row.patient));
+		el.find('#open-timeline').on('click', () => frappe.set_route('patient_timeline', row.patient));
+		el.find('#open-rx').on('click', () => {
+			frappe.new_doc('Prescription', {
+				patient: row.patient,
+				doctor: row.doctor,
+				clinic: row.clinic,
+				appointment: row.name,
+			});
+		});
 		el.find('#open-note').on('click', () => {
 			frappe.call({
 				method: 'nobatgy.api.clinical.get_or_create_note_for_appointment',

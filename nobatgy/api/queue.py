@@ -101,6 +101,12 @@ def set_queue_status(appointment: str, queue_status: str) -> dict:
 		doc.completed_time = now
 
 	doc.save()
+
+	if queue_status == "No-show":
+		from nobatgy.messaging.hooks import on_appointment_no_show
+
+		on_appointment_no_show(doc.name)
+
 	return {"name": doc.name, "queue_status": doc.queue_status}
 
 

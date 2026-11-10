@@ -25,10 +25,19 @@ app_include_js = "/assets/nobatgy/js/nobatgy.js"
 after_install = "nobatgy.install.after_install"
 after_migrate = "nobatgy.install.after_migrate"
 
-# Phase 4 will register WhatsApp reminder jobs here.
-# scheduler_events = {
-# 	"hourly": ["nobatgy.messaging.reminders.send_due_reminders"],
-# }
+scheduler_events = {
+	"hourly": [
+		"nobatgy.messaging.reminders.send_due_appointment_reminders",
+	],
+	"daily": [
+		"nobatgy.messaging.reminders.send_due_follow_up_reminders",
+	],
+}
+
+# Meta WhatsApp webhook as plain HTTP (GET challenge + POST inbound).
+page_renderer = [
+	"nobatgy.messaging.webhook.WhatsAppWebhookRenderer",
+]
 
 # Automatically update python controller files with type annotations for this app.
 export_python_type_annotations = True

@@ -29,6 +29,9 @@ class Appointment(Document):
 
 	def after_insert(self):
 		self.publish_queue_update()
+		from nobatgy.messaging.hooks import on_appointment_after_insert
+
+		on_appointment_after_insert(self)
 
 	def set_title(self):
 		doctor_name = frappe.db.get_value("Doctor", self.doctor, "doctor_name") if self.doctor else ""

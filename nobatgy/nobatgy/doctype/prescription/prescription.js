@@ -27,6 +27,42 @@ frappe.ui.form.on('Prescription', {
 				'_blank'
 			);
 		}, __('Print'));
+
+		if (frm.doc.prescription_status === 'Approved') {
+			frm.add_custom_button(__('Share via WhatsApp'), () => {
+				frappe.call({
+					method: 'nobatgy.messaging.share.share_document',
+					args: { doctype: frm.doctype, name: frm.doc.name },
+					freeze: true,
+					freeze_message: __('Creating secure link...'),
+					callback(r) {
+						if (!r.message) {
+							return;
+						}
+						frappe.msgprint({
+							title: __('Shared'),
+							message: __('Secure link created. WhatsApp message queued.') +
+								`<br><a href="${frappe.utils.escape_html(r.message.url)}" target="_blank">${__('Open link')}</a>`,
+							indicator: 'green',
+						});
+					},
+				});
+			}, __('Share'));
+
+			frm.add_custom_button(__('Revoke Share Links'), () => {
+				frappe.call({
+					method: 'nobatgy.messaging.share.revoke_document_share',
+					args: { doctype: frm.doctype, name: frm.doc.name },
+					freeze: true,
+					callback(r) {
+						frappe.show_alert({
+							message: __('Revoked {0} link(s)', [(r.message && r.message.revoked) || 0]),
+							indicator: 'orange',
+						});
+					},
+				});
+			}, __('Share'));
+		}
 	},
 });
 

@@ -8,6 +8,7 @@
   "default_clinic",
   "column_break_1",
   "currency",
+  "allow_shared_mobile",
   "queue_section",
   "allow_multiple_inside",
   "queue_link_extra_hours",
@@ -53,6 +54,13 @@
    "label": "Currency",
    "default": "EGP",
    "read_only": 1
+  },
+  {
+   "default": "1",
+   "description": "When enabled, different patients may share one mobile (family). Same name + mobile is always blocked.",
+   "fieldname": "allow_shared_mobile",
+   "fieldtype": "Check",
+   "label": "Allow Shared Family Mobile"
   },
   {
    "fieldname": "queue_section",

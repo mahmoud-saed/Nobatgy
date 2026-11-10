@@ -108,6 +108,7 @@ def apply_prescription_template(template: str, prescription: str) -> str:
 			{
 				"medicine": row.medicine,
 				"medicine_name": row.medicine_name,
+				"route": row.route or "Oral",
 				"dose": row.dose,
 				"frequency": row.frequency,
 				"duration": row.duration,

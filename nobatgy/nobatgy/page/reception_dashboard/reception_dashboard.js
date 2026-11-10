@@ -107,7 +107,7 @@ frappe.pages['reception_dashboard'].on_page_load = function (wrapper) {
 				}
 			}
 			if (state.search) {
-				const hay = `${row.patient_name || ''} ${row.patient_mobile || ''}`.toLowerCase();
+				const hay = `${row.patient_name || ''} ${row.patient_mobile || ''} ${row.patient || ''}`.toLowerCase();
 				if (!hay.includes(state.search)) return false;
 			}
 			return true;
@@ -124,9 +124,21 @@ frappe.pages['reception_dashboard'].on_page_load = function (wrapper) {
 		if (row.queue_status === 'Waiting') {
 			buttons.push(btn('Call Inside', 'Inside', row.name, true));
 			buttons.push(btn('No-show', 'No-show', row.name));
+			buttons.push(btn('Undo → Booked', 'Booked', row.name));
 		}
 		if (row.queue_status === 'Inside') {
 			buttons.push(btn('Mark Done', 'Done', row.name, true));
+			buttons.push(btn('Undo → Waiting', 'Waiting', row.name));
+		}
+		if (row.queue_status === 'Done') {
+			buttons.push(btn('Undo → Inside', 'Inside', row.name));
+		}
+		if (row.queue_status === 'No-show') {
+			buttons.push(btn('Undo → Waiting', 'Waiting', row.name));
+			buttons.push(btn('Undo → Booked', 'Booked', row.name));
+		}
+		if (row.queue_status === 'Cancelled') {
+			buttons.push(btn('Undo → Booked', 'Booked', row.name));
 		}
 		return buttons.join(' ');
 	}
@@ -134,6 +146,21 @@ frappe.pages['reception_dashboard'].on_page_load = function (wrapper) {
 	function btn(label, status, name, primary) {
 		const cls = primary ? 'btn-primary' : 'btn-default';
 		return `<button class="btn btn-xs ${cls} nobatgy-set-status" data-name="${name}" data-status="${status}">${__(label)}</button>`;
+	}
+
+	function patient_link(row) {
+		const name = frappe.utils.escape_html(row.patient_name || row.patient || '');
+		const id = frappe.utils.escape_html(row.patient || '');
+		if (!row.patient) {
+			return `<div class="bold">${name}</div>`;
+		}
+		return `<div class="bold">
+			<a href="#" class="nobatgy-open-patient" data-patient="${id}">${name}</a>
+		</div>
+		<div class="text-muted small">
+			<a href="#" class="nobatgy-open-patient" data-patient="${id}">${id}</a>
+			· <a href="#" class="nobatgy-open-appointment" data-appointment="${frappe.utils.escape_html(row.name)}">${__('Appt')}</a>
+		</div>`;
 	}
 
 	function render() {
@@ -145,7 +172,7 @@ frappe.pages['reception_dashboard'].on_page_load = function (wrapper) {
 					.map(
 						(row) => `
 					<div class="frappe-card" style="padding: 10px; margin-bottom: 8px;">
-						<div class="bold">${frappe.utils.escape_html(row.patient_name || '')}</div>
+						${patient_link(row)}
 						<div class="text-muted small">${frappe.utils.escape_html(row.patient_mobile || '')}</div>
 						<div class="small">${__('Dr.')} ${frappe.utils.escape_html(row.doctor_name || '')}</div>
 						<div class="small">${row.appointment_time || ''} · ${frappe.utils.escape_html(row.consultation_type || '')} · ${format_currency(row.consultation_price)} EGP</div>
@@ -171,6 +198,20 @@ frappe.pages['reception_dashboard'].on_page_load = function (wrapper) {
 				freeze: true,
 				callback: load,
 			});
+		});
+		page.main.find('.nobatgy-open-patient').on('click', function (e) {
+			e.preventDefault();
+			const patient = $(this).data('patient');
+			if (patient) {
+				frappe.set_route('Form', 'Patient', patient);
+			}
+		});
+		page.main.find('.nobatgy-open-appointment').on('click', function (e) {
+			e.preventDefault();
+			const appointment = $(this).data('appointment');
+			if (appointment) {
+				frappe.set_route('Form', 'Appointment', appointment);
+			}
 		});
 	}
 

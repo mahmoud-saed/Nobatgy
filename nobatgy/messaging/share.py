@@ -239,14 +239,23 @@ def _public_document_payload(doctype: str, name: str) -> dict[str, Any]:
 	items = frappe.get_all(
 		"Prescription Item",
 		filters={"parent": name},
-		fields=["medicine_name", "dose", "frequency", "duration", "instructions"],
+		fields=["medicine_name", "route", "dose", "frequency", "duration", "timing", "instructions"],
 		order_by="idx asc",
 	)
 	lines = []
 	for item in items:
 		bit = item.medicine_name or ""
 		details = ", ".join(
-			p for p in [item.dose, item.frequency, item.duration, item.instructions] if p
+			p
+			for p in [
+				item.route,
+				item.dose,
+				item.frequency,
+				item.duration,
+				item.timing,
+				item.instructions,
+			]
+			if p
 		)
 		lines.append(f"{bit}" + (f" — {details}" if details else ""))
 

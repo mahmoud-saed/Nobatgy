@@ -14,8 +14,9 @@ ALLOWED_TRANSITIONS = {
 	"Booked": {"Waiting", "Cancelled", "No-show"},
 	"Waiting": {"Inside", "Cancelled", "No-show", "Booked"},
 	"Inside": {"Done", "Waiting", "Cancelled"},
-	"Done": set(),
-	"Cancelled": set(),
+	# Undo paths for reception mistakes / quick corrections.
+	"Done": {"Inside"},
+	"Cancelled": {"Booked"},
 	"No-show": {"Waiting", "Booked"},
 }
 
@@ -97,8 +98,18 @@ def set_queue_status(appointment: str, queue_status: str) -> dict:
 		doc.arrival_time = now
 	if queue_status == "Inside":
 		doc.called_in_time = now
+		# Undo Done → Inside
+		doc.completed_time = None
 	if queue_status == "Done":
 		doc.completed_time = now
+	if queue_status == "Booked":
+		# Undo arrival / no-show / cancel back to not-arrived
+		doc.arrival_time = None
+		doc.called_in_time = None
+		doc.completed_time = None
+	if queue_status == "Waiting" and current in ("Inside", "No-show", "Done"):
+		doc.called_in_time = None
+		doc.completed_time = None
 
 	doc.save()
 

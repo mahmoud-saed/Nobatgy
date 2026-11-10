@@ -2,8 +2,9 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
-from frappe.utils import get_datetime, now_datetime, today
+from frappe.utils import flt, now_datetime, today
 
 
 class Appointment(Document):
@@ -11,6 +12,10 @@ class Appointment(Document):
 		self.set_title()
 		self.set_price_from_type_if_missing()
 		self.assign_queue_number()
+		self.apply_patient_insurance_defaults()
+		self.calculate_billing()
+		self.validate_insurance_fields()
+		self.sync_payment_status()
 		if self.is_walk_in and not self.appointment_date:
 			self.appointment_date = today()
 		if self.is_walk_in and self.queue_status == "Booked":
@@ -44,6 +49,76 @@ class Appointment(Document):
 			self.consultation_price = frappe.db.get_value(
 				"Consultation Type", self.consultation_type, "default_price"
 			)
+
+	def apply_patient_insurance_defaults(self):
+		"""Prefill insurance snapshot from Patient when empty (visit keeps its own copy)."""
+		if not self.patient:
+			return
+		if self.insurance_provider and self.insurance_policy_number and self.insurance_card:
+			return
+
+		row = frappe.db.get_value(
+			"Patient",
+			self.patient,
+			[
+				"has_insurance",
+				"insurance_provider",
+				"insurance_policy_number",
+				"insurance_member_id",
+				"insurance_card",
+				"insurance_notes",
+			],
+			as_dict=True,
+		)
+		if not row or not row.has_insurance:
+			return
+
+		if not self.insurance_provider:
+			self.insurance_provider = row.insurance_provider
+		if not self.insurance_policy_number:
+			self.insurance_policy_number = row.insurance_policy_number
+		if not self.insurance_member_id:
+			self.insurance_member_id = row.insurance_member_id
+		if not self.insurance_card:
+			self.insurance_card = row.insurance_card
+		if not self.insurance_notes:
+			self.insurance_notes = row.insurance_notes
+		if self.payment_method in (None, "", "Cash") and row.insurance_provider:
+			# Only nudge new docs toward Insurance; don't override explicit Cash.
+			if self.is_new() and not self.get_doc_before_save():
+				self.payment_method = "Insurance"
+
+	def calculate_billing(self):
+		price = flt(self.consultation_price)
+		percent = flt(self.discount_percent)
+		amount = flt(self.discount_amount)
+
+		# Prefer percent when set; keep manual amount when percent is 0.
+		if percent:
+			amount = price * percent / 100.0
+		amount = max(0.0, min(amount, price))
+		self.discount_amount = amount
+		self.amount_due = price - amount
+
+	def validate_insurance_fields(self):
+		if self.payment_method in ("Insurance", "Mixed") and not self.insurance_provider:
+			frappe.throw(_("Insurance provider is required when payment method is {0}").format(self.payment_method))
+		if flt(self.discount_percent) < 0 or flt(self.discount_percent) > 100:
+			frappe.throw(_("Discount % must be between 0 and 100"))
+
+	def sync_payment_status(self):
+		if not self.payment_status:
+			self.payment_status = "Unpaid"
+		if self.payment_status not in ("Unpaid", "Paid", "Partial"):
+			frappe.throw(_("Invalid payment status: {0}").format(self.payment_status))
+
+		before = self.get_doc_before_save()
+		was = before.payment_status if before else None
+		if self.payment_status == "Paid":
+			if was != "Paid" or not self.paid_on:
+				self.paid_on = now_datetime()
+		elif self.payment_status == "Unpaid":
+			self.paid_on = None
 
 	def assign_queue_number(self):
 		if self.queue_number:

@@ -32,6 +32,14 @@
   "family_account",
   "column_break_3",
   "whatsapp_consent",
+  "section_insurance",
+  "has_insurance",
+  "insurance_provider",
+  "column_break_ins",
+  "insurance_policy_number",
+  "insurance_member_id",
+  "insurance_card",
+  "insurance_notes",
   "section_notes",
   "medical_history_summary"
  ],
@@ -212,6 +220,54 @@
    "description": "Patient consents to WhatsApp clinic messages."
   },
   {
+   "collapsible": 1,
+   "fieldname": "section_insurance",
+   "fieldtype": "Section Break",
+   "label": "Insurance"
+  },
+  {
+   "default": "0",
+   "fieldname": "has_insurance",
+   "fieldtype": "Check",
+   "label": "Has Insurance",
+   "in_standard_filter": 1
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_provider",
+   "fieldtype": "Autocomplete",
+   "label": "Insurance Provider",
+   "options": "AXA\nAllianz\nBupa Egypt\nIntact\nMednet\nMedright\nMetLife\nMisr Insurance\nNextCare\nOther"
+  },
+  {
+   "fieldname": "column_break_ins",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_policy_number",
+   "fieldtype": "Data",
+   "label": "Policy Number"
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_member_id",
+   "fieldtype": "Data",
+   "label": "Member / Card ID"
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_card",
+   "fieldtype": "Attach",
+   "label": "Insurance Card / Document"
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
+   "fieldname": "insurance_notes",
+   "fieldtype": "Small Text",
+   "label": "Insurance Notes"
+  },
+  {
    "fieldname": "section_notes",
    "fieldtype": "Section Break",
    "label": "Notes"
@@ -224,7 +280,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-11-10 14:25:00.000000",
+ "modified": "2026-11-10 14:30:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Patient",

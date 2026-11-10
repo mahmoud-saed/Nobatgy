@@ -6,8 +6,9 @@
 Rules:
 - National ID is unique when provided (hard block).
 - Same mobile + same full name is treated as a duplicate (hard block).
-- Same mobile + different name is allowed when Clinic Settings.allow_shared_mobile
-  (family shared phone); otherwise mobile is unique.
+- Phone numbers (primary + additional) are unique across Active patients by default.
+- Clinic Settings.allow_shared_mobile may allow the same number for different names
+  only when patients share the same Family Account (or neither has a family yet).
 """
 
 from __future__ import annotations
@@ -26,6 +27,12 @@ def normalize_national_id(value: str | None) -> str:
 
 def normalize_person_name(value: str | None) -> str:
 	return " ".join(str(value or "").split()).casefold()
+
+
+def shared_mobile_allowed() -> bool:
+	value = frappe.db.get_single_value("Clinic Settings", "allow_shared_mobile")
+	# Unique phones are the default when the setting is unset.
+	return bool(int(value or 0))
 
 
 def find_potential_duplicates(
@@ -167,30 +174,54 @@ def validate_no_duplicate_patient(doc) -> None:
 			title=_("Duplicate Patient"),
 		)
 
-	allow_shared = frappe.db.get_single_value("Clinic Settings", "allow_shared_mobile")
-	if allow_shared is None:
-		allow_shared = 1
+	if not matches["mobile"]:
+		return
 
-	if matches["mobile"] and not int(allow_shared or 0):
+	blocked = _blocked_shared_mobile_matches(doc, matches["mobile"])
+	if blocked:
 		frappe.throw(
-			_("Mobile number already used by patient {0} ({1}). Enable shared mobile in Clinic Settings for family phones.").format(
-				matches["mobile"][0].name,
-				matches["mobile"][0].patient_name,
+			_("Phone number already used by patient {0} ({1}). Phones must be unique unless shared within the same family (Clinic Settings).").format(
+				blocked[0].name,
+				blocked[0].patient_name,
 			),
-			title=_("Duplicate Mobile"),
+			title=_("Duplicate Phone"),
 		)
 
-	# Soft notice on create when family-style shared mobile is detected.
-	if matches["mobile"] and doc.is_new():
+	# Soft notice when family-style share is allowed.
+	if doc.is_new() and matches["mobile"]:
 		labels = ", ".join(f"{r.patient_name} ({r.name})" for r in matches["mobile"][:5])
 		frappe.msgprint(
-			_("Other patients already use this mobile: {0}. Confirm this is a family share, not a duplicate.").format(
-				labels
-			),
+			_("Other family patients already use this mobile: {0}.").format(labels),
 			indicator="orange",
 			alert=True,
-			title=_("Shared Mobile"),
+			title=_("Shared Family Mobile"),
 		)
+
+
+def _blocked_shared_mobile_matches(doc, mobile_matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+	"""Return mobile matches that violate uniqueness / family-share rules."""
+	if not shared_mobile_allowed():
+		return list(mobile_matches)
+
+	doc_family = getattr(doc, "family_account", None) or None
+	blocked: list[dict[str, Any]] = []
+	for row in mobile_matches:
+		other_family = row.get("family_account")
+		# Different families may never share a phone.
+		if doc_family and other_family and doc_family != other_family:
+			blocked.append(row)
+			continue
+		# Shared mobile only within an existing family link.
+		if doc_family and other_family and doc_family == other_family:
+			continue
+		if not doc_family and not other_family:
+			# Both unlinked — allow with warning (reception can then put them in one family).
+			continue
+		# One linked, one not: allow so reception can add the new patient into that family.
+		if (doc_family and not other_family) or (other_family and not doc_family):
+			continue
+		blocked.append(row)
+	return blocked
 
 
 def _doc_phone_keys(doc) -> list[str]:
@@ -215,6 +246,7 @@ def duplicates_payload(
 	mobile: str | None = None,
 	national_id: str | None = None,
 	exclude: str | None = None,
+	family_account: str | None = None,
 ) -> dict[str, Any]:
 	"""Staff-facing summary for Desk / reception checks."""
 	matches = find_potential_duplicates(
@@ -223,15 +255,15 @@ def duplicates_payload(
 		national_id=national_id,
 		exclude=exclude,
 	)
+	allow_shared = shared_mobile_allowed()
 	blocking = bool(matches["national_id"] or matches["exact"])
-	allow_shared = frappe.db.get_single_value("Clinic Settings", "allow_shared_mobile")
-	if allow_shared is None:
-		allow_shared = 1
-	if matches["mobile"] and not int(allow_shared or 0):
-		blocking = True
+	if matches["mobile"]:
+		proxy = frappe._dict(family_account=family_account, name=exclude)
+		if _blocked_shared_mobile_matches(proxy, matches["mobile"]):
+			blocking = True
 
 	return {
 		"blocking": blocking,
-		"allow_shared_mobile": int(allow_shared or 0),
+		"allow_shared_mobile": int(allow_shared),
 		"matches": matches,
 	}

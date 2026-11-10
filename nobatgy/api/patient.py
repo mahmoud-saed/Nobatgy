@@ -102,6 +102,7 @@ def check_duplicates(
 	mobile: str | None = None,
 	national_id: str | None = None,
 	exclude: str | None = None,
+	family_account: str | None = None,
 ) -> dict[str, Any]:
 	"""Desk helper: preview duplicate / shared-mobile matches before save."""
 	return duplicates_payload(
@@ -109,6 +110,7 @@ def check_duplicates(
 		mobile=mobile,
 		national_id=national_id,
 		exclude=exclude or None,
+		family_account=family_account or None,
 	)
 
 

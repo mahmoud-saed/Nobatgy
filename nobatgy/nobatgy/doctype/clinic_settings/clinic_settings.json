@@ -11,6 +11,8 @@
   "allow_shared_mobile",
   "queue_section",
   "allow_multiple_inside",
+  "doctor_can_call_next",
+  "reception_queue_alert_sound",
   "queue_link_extra_hours",
   "column_break_queue_2",
   "investigation_upload_expiry_hours",
@@ -56,8 +58,8 @@
    "read_only": 1
   },
   {
-   "default": "1",
-   "description": "When enabled, different patients may share one mobile (family). Same name + mobile is always blocked.",
+   "default": "0",
+   "description": "Off = every phone number must be unique. On = different patients may share a mobile only within the same Family Account (or while linking into one).",
    "fieldname": "allow_shared_mobile",
    "fieldtype": "Check",
    "label": "Allow Shared Family Mobile"
@@ -73,6 +75,20 @@
    "label": "Allow Multiple Patients Inside Same Doctor",
    "default": "0",
    "description": "When unchecked, only one appointment may be Inside per doctor."
+  },
+  {
+   "default": "1",
+   "description": "When enabled, doctors can Call Next / Call In a waiting patient from the Doctor Dashboard. Reception can still manage the queue.",
+   "fieldname": "doctor_can_call_next",
+   "fieldtype": "Check",
+   "label": "Doctor Can Call Next Patient"
+  },
+  {
+   "default": "1",
+   "description": "Play a short chime on the Reception Dashboard when a patient enters Waiting.",
+   "fieldname": "reception_queue_alert_sound",
+   "fieldtype": "Check",
+   "label": "Reception Queue Alert Sound"
   },
   {
    "default": "6",

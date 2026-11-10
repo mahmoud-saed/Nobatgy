@@ -1,0 +1,24 @@
+{
+  "name": "nobatgy",
+  "version": "1.0.0",
+  "description": "Clinic Management SaaS for Egyptian clinics \u2014 built on **Frappe Framework only**.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "postinstall": "(cd frontend && yarn install)",
+    "build": "(cd frontend && yarn build)",
+    "dev": "(cd frontend && yarn dev)"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mahmoud-saed/Nobatgy.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mahmoud-saed/Nobatgy/issues"
+  },
+  "homepage": "https://github.com/mahmoud-saed/Nobatgy#readme"
+}

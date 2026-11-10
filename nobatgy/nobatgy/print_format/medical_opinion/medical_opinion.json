@@ -1,0 +1,18 @@
+{
+ "creation": "2026-10-17 21:00:00.000000",
+ "custom_format": 1,
+ "disabled": 0,
+ "doc_type": "Clinical Note",
+ "docstatus": 0,
+ "doctype": "Print Format",
+ "font": "Default",
+ "html": "\n<div class=\"nobatgy-print\">\n  {% set clinic = frappe.get_doc('Clinic', doc.clinic) if doc.clinic else None %}\n  {% set doctor = frappe.get_doc('Doctor', doc.doctor) if doc.doctor else None %}\n  <div style=\"text-align:center; margin-bottom: 16px;\">\n    {% if clinic and clinic.logo %}<img src=\"{{ clinic.logo }}\" style=\"max-height:64px;\"><br>{% endif %}\n    <h2 style=\"margin:4px 0;\">{{ clinic.clinic_name if clinic else '' }}</h2>\n    <div>{% if doc.note_status != 'Approved' %}<strong style=\"color:#c00;\">DRAFT</strong>{% else %}Medical Opinion{% endif %}</div>\n  </div>\n  <table class=\"table table-bordered\" style=\"width:100%;\">\n    <tr><td><b>Patient</b></td><td>{{ doc.patient_name }}</td><td><b>Date</b></td><td>{{ doc.consultation_date }}</td></tr>\n    <tr><td><b>Doctor</b></td><td>{{ doctor.doctor_name if doctor else doc.doctor }}</td><td><b>Specialty</b></td><td>{{ doctor.specialty if doctor else '' }}</td></tr>\n  </table>\n  {% if doc.chief_complaint %}<p><b>Chief Complaint</b><br>{{ doc.chief_complaint }}</p>{% endif %}\n  {% if doc.examination %}<p><b>Examination</b><br>{{ doc.examination }}</p>{% endif %}\n  {% if doc.diagnosis %}<p><b>Diagnosis</b><br>{{ doc.diagnosis }}</p>{% endif %}\n  {% if doc.medical_opinion %}<p><b>Medical Opinion</b><br>{{ doc.medical_opinion }}</p>{% endif %}\n  {% if doc.treatment_plan %}<p><b>Treatment Plan</b><br>{{ doc.treatment_plan }}</p>{% endif %}\n  {% if doc.handwriting_image %}<p><b>Handwritten Notes</b><br><img src=\"{{ doc.handwriting_image }}\" style=\"max-width:100%;\"></p>{% endif %}\n  <div style=\"margin-top:48px; text-align:right;\">\n    <div style=\"display:inline-block; min-width:180px; border-top:1px solid #333; padding-top:6px;\">\n      Signature / Stamp\n      {% if doctor and doctor.signature %}<br><img src=\"{{ doctor.signature }}\" style=\"max-height:60px;\">{% endif %}\n    </div>\n  </div>\n</div>\n",
+ "idx": 0,
+ "modified": "2026-10-17 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Nobatgy",
+ "name": "Medical Opinion",
+ "owner": "Administrator",
+ "print_format_type": "Jinja",
+ "standard": "Yes"
+}

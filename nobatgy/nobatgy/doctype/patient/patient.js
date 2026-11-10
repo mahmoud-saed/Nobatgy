@@ -1,9 +1,21 @@
 frappe.ui.form.on('Patient', {
 	refresh(frm) {
 		if (!frm.is_new()) {
-			frm.add_custom_button(__('Open Timeline'), () => {
-				frappe.set_route('Form', 'Patient', frm.doc.name);
+			frm.add_custom_button(__('Patient Timeline'), () => {
+				frappe.set_route('patient_timeline', frm.doc.name);
 			});
+			frm.add_custom_button(__('New Clinical Note'), () => {
+				frappe.new_doc('Clinical Note', {
+					patient: frm.doc.name,
+					clinic: frm.doc.clinic,
+				});
+			}, __('Create'));
+			frm.add_custom_button(__('New Prescription'), () => {
+				frappe.new_doc('Prescription', {
+					patient: frm.doc.name,
+					clinic: frm.doc.clinic,
+				});
+			}, __('Create'));
 		}
 	},
 	first_name: set_full_name,

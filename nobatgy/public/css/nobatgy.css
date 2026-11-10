@@ -1,6 +1,11 @@
 .nobatgy-reception .frappe-card,
-.nobatgy-doctor .frappe-card {
+.nobatgy-doctor .frappe-card,
+.nobatgy-timeline .frappe-card {
 	border: 1px solid var(--border-color);
 	border-radius: 8px;
 	background: var(--card-bg);
+}
+
+.nobatgy-timeline-item:hover {
+	border-color: var(--primary);
 }

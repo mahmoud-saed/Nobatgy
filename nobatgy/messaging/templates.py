@@ -37,12 +37,18 @@ def booking_confirmation(ctx: dict) -> str:
 	patient = _s(ctx, "patient_name", "there")
 	doctor = _s(ctx, "doctor_name", "your doctor")
 	when = _appointment_when(ctx)
-	return (
-		f"Hello {patient},\n\n"
-		f"Your appointment at {clinic} with {doctor} is booked for {when}.\n\n"
-		f"Reply CONFIRM to confirm or CANCEL to cancel.\n"
-		f"— {clinic}"
-	)
+	lines = [
+		f"Hello {patient},",
+		"",
+		f"Your appointment at {clinic} with {doctor} is booked for {when}.",
+		"",
+		"Reply CONFIRM to confirm or CANCEL to cancel.",
+	]
+	queue_url = _s(ctx, "queue_url")
+	if queue_url:
+		lines.extend(["", f"Track your queue: {queue_url}"])
+	lines.append(f"— {clinic}")
+	return "\n".join(lines)
 
 
 def appointment_reminder(ctx: dict) -> str:
@@ -50,12 +56,18 @@ def appointment_reminder(ctx: dict) -> str:
 	patient = _s(ctx, "patient_name", "there")
 	doctor = _s(ctx, "doctor_name", "your doctor")
 	when = _appointment_when(ctx)
-	return (
-		f"Hello {patient},\n\n"
-		f"Reminder: you have an appointment at {clinic} with {doctor} on {when}.\n\n"
-		f"Reply CONFIRM to confirm or CANCEL to cancel.\n"
-		f"— {clinic}"
-	)
+	lines = [
+		f"Hello {patient},",
+		"",
+		f"Reminder: you have an appointment at {clinic} with {doctor} on {when}.",
+		"",
+		"Reply CONFIRM to confirm or CANCEL to cancel.",
+	]
+	queue_url = _s(ctx, "queue_url")
+	if queue_url:
+		lines.extend(["", f"Track your queue: {queue_url}"])
+	lines.append(f"— {clinic}")
+	return "\n".join(lines)
 
 
 def follow_up_reminder(ctx: dict) -> str:

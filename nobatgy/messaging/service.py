@@ -331,6 +331,10 @@ def _enrich_context(
 				ctx["clinic_name"] = (
 					frappe.db.get_value("Clinic", row.clinic, "clinic_name") or row.clinic
 				)
+		if "queue_url" not in ctx:
+			from nobatgy.patient_services.queue_link import queue_url_for_appointment
+
+			ctx["queue_url"] = queue_url_for_appointment(appointment)
 
 	return ctx
 

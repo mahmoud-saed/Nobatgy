@@ -152,6 +152,45 @@
   {
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Patient Services",
+   "link_count": 3,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Patient Investigation",
+   "link_count": 0,
+   "link_to": "Patient Investigation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Investigation Upload Link",
+   "link_count": 0,
+   "link_to": "Investigation Upload Link",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Queue View Link",
+   "link_count": 0,
+   "link_to": "Queue View Link",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Messaging",
    "link_count": 2,
    "link_type": "DocType",

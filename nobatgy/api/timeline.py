@@ -86,5 +86,25 @@ def get_patient_timeline(patient: str) -> list[dict]:
 			}
 		)
 
+	for inv in frappe.get_all(
+		"Patient Investigation",
+		filters={"patient": patient},
+		fields=["name", "title", "category", "uploaded_on", "source", "attach"],
+		order_by="uploaded_on desc, creation desc",
+		limit_page_length=100,
+	):
+		entries.append(
+			{
+				"doctype": "Patient Investigation",
+				"name": inv.name,
+				"date": inv.uploaded_on,
+				"status": inv.source,
+				"title": _("Investigation"),
+				"summary": f"{inv.category}: {inv.title or ''}".strip(": "),
+				"doctor": "",
+				"file_url": inv.attach,
+			}
+		)
+
 	entries.sort(key=lambda e: (str(e.get("date") or ""), e.get("name") or ""), reverse=True)
 	return entries

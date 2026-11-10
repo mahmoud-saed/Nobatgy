@@ -102,6 +102,11 @@ def set_queue_status(appointment: str, queue_status: str) -> dict:
 
 	doc.save()
 
+	if queue_status == "Waiting":
+		from nobatgy.patient_services.queue_link import on_appointment_waiting
+
+		on_appointment_waiting(doc.name)
+
 	if queue_status == "No-show":
 		from nobatgy.messaging.hooks import on_appointment_no_show
 

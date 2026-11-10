@@ -1,0 +1,99 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block page_content %}
+<style>
+	.nu { max-width: 480px; margin: 2rem auto; padding: 0 1rem 3rem; font-family: system-ui, sans-serif; color: #1a1a1a; }
+	.nu h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
+	.nu__meta { color: #5c6b73; margin-bottom: 1.5rem; font-size: 0.95rem; }
+	.nu label { display: block; font-size: 0.85rem; margin: 0.75rem 0 0.25rem; color: #3d4f5f; }
+	.nu input, .nu select { width: 100%; padding: 0.55rem 0.65rem; border: 1px solid #cfd8dc; border-radius: 8px; }
+	.nu button { margin-top: 1.25rem; width: 100%; padding: 0.7rem; border: 0; border-radius: 8px; background: #1f6f5b; color: #fff; font-weight: 600; cursor: pointer; }
+	.nu button:disabled { opacity: 0.6; cursor: default; }
+	.nu__msg { margin-top: 1rem; padding: 0.75rem; border-radius: 8px; display: none; }
+	.nu__msg.ok { display: block; background: #e8f5f1; color: #1f6f5b; }
+	.nu__msg.err { display: block; background: #fdecea; color: #b71c1c; }
+	.nu__err { text-align: center; color: #5c6b73; padding: 2rem 1rem; }
+</style>
+
+<div class="nu">
+	{% if status == "ok" %}
+		<h1>{{ title }}</h1>
+		<div class="nu__meta">
+			{{ link.patient_name }}
+			· {{ _("Remaining") }}: <span id="nu-remaining">{{ link.max_uploads - link.uploads_used }}</span>
+		</div>
+		<form id="nu-form">
+			<label for="nu-category">{{ _("Category") }}</label>
+			<select id="nu-category" required>
+				{% for c in categories %}
+				<option value="{{ c }}">{{ _(c) }}</option>
+				{% endfor %}
+			</select>
+			<label for="nu-title">{{ _("Title (optional)") }}</label>
+			<input id="nu-title" type="text" maxlength="140" placeholder="{{ _('e.g. CBC lab report') }}" />
+			<label for="nu-file">{{ _("File (PDF, JPEG, PNG, WebP — max 10 MB)") }}</label>
+			<input id="nu-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*" required />
+			<button type="submit" id="nu-submit">{{ _("Upload") }}</button>
+		</form>
+		<div class="nu__msg" id="nu-msg"></div>
+		<script>
+		(function () {
+			const token = {{ token|tojson }};
+			const form = document.getElementById("nu-form");
+			const msg = document.getElementById("nu-msg");
+			const remainingEl = document.getElementById("nu-remaining");
+			form.addEventListener("submit", function (e) {
+				e.preventDefault();
+				const fileInput = document.getElementById("nu-file");
+				if (!fileInput.files.length) return;
+				const fd = new FormData();
+				fd.append("file", fileInput.files[0]);
+				fd.append("token", token);
+				fd.append("category", document.getElementById("nu-category").value);
+				fd.append("title", document.getElementById("nu-title").value || "");
+				const btn = document.getElementById("nu-submit");
+				btn.disabled = true;
+				msg.className = "nu__msg";
+				msg.textContent = "";
+				fetch("/api/method/nobatgy.patient_services.upload_link.submit_investigation_upload", {
+					method: "POST",
+					body: fd,
+					credentials: "same-origin",
+				})
+					.then((r) => r.json())
+					.then((body) => {
+						btn.disabled = false;
+						if (body.exc || (body._server_messages && !body.message)) {
+							msg.className = "nu__msg err";
+							msg.textContent = (body._error_message || body.exception || "Upload failed").toString().slice(0, 200);
+							return;
+						}
+						const data = body.message || {};
+						msg.className = "nu__msg ok";
+						msg.textContent = "{{ _('Uploaded successfully.') }}";
+						if (remainingEl && data.remaining != null) remainingEl.textContent = data.remaining;
+						fileInput.value = "";
+						document.getElementById("nu-title").value = "";
+						if (data.remaining === 0) {
+							btn.disabled = true;
+							msg.textContent += " {{ _('This link has no remaining uploads.') }}";
+						}
+					})
+					.catch(() => {
+						btn.disabled = false;
+						msg.className = "nu__msg err";
+						msg.textContent = "{{ _('Upload failed. Please try again.') }}";
+					});
+			});
+		})();
+		</script>
+	{% else %}
+		<div class="nu__err">
+			<h1>{{ title }}</h1>
+			<p>{{ message }}</p>
+		</div>
+	{% endif %}
+</div>
+{% endblock %}

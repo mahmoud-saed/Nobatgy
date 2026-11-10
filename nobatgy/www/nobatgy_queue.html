@@ -1,0 +1,74 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block page_content %}
+<style>
+	.nq { max-width: 420px; margin: 2rem auto; padding: 0 1rem 3rem; font-family: system-ui, sans-serif; color: #1a1a1a; text-align: center; }
+	.nq__status { font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: #5c6b73; margin-bottom: 0.5rem; }
+	.nq__number { font-size: 4rem; font-weight: 700; line-height: 1; margin: 0.5rem 0; }
+	.nq__meta { color: #5c6b73; margin: 0.75rem 0 1.5rem; }
+	.nq__card { background: #f4f7f6; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+	.nq__card strong { display: block; font-size: 2rem; }
+	.nq__err { padding: 2rem 1rem; color: #5c6b73; }
+	.nq__hint { font-size: 0.8rem; color: #7a8a92; margin-top: 1.5rem; }
+</style>
+
+<div class="nq" id="nobatgy-queue-root" data-token="{{ token }}">
+	{% if status == "ok" %}
+		<div class="nq__status" id="nq-status">{{ queue.status }}</div>
+		<p>{{ _("Your queue number") }}</p>
+		<div class="nq__number" id="nq-number">{{ queue.queue_number or "—" }}</div>
+		<div class="nq__meta">
+			<span id="nq-doctor">{{ queue.doctor_label }}</span>
+			{% if queue.appointment_date %} · <span id="nq-date">{{ queue.appointment_date }}</span>{% endif %}
+		</div>
+		<div class="nq__card">
+			<div class="text-muted small">{{ _("Position in line") }}</div>
+			<strong id="nq-position">{% if queue.position %}{{ queue.position }}{% else %}—{% endif %}</strong>
+		</div>
+		<div class="nq__card">
+			<div class="text-muted small">{{ _("Patients ahead") }}</div>
+			<strong id="nq-ahead">{{ queue.ahead if queue.ahead is not none else 0 }}</strong>
+		</div>
+		<p class="nq__hint">{{ _("This page refreshes automatically. Other patients are not shown.") }}</p>
+	{% else %}
+		<div class="nq__err">
+			<h1>{{ title }}</h1>
+			<p>{{ message }}</p>
+		</div>
+	{% endif %}
+</div>
+
+{% if status == "ok" %}
+<script>
+(function () {
+	const root = document.getElementById("nobatgy-queue-root");
+	const token = root && root.dataset.token;
+	if (!token) return;
+
+	function paint(data) {
+		if (!data) return;
+		const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+		set("nq-status", data.status || "");
+		set("nq-number", data.queue_number != null ? data.queue_number : "—");
+		set("nq-doctor", data.doctor_label || "");
+		set("nq-date", data.appointment_date || "");
+		set("nq-position", data.position != null ? data.position : "—");
+		set("nq-ahead", data.ahead != null ? data.ahead : "0");
+	}
+
+	function refresh() {
+		fetch("/api/method/nobatgy.patient_services.queue_status.get_queue_status?token=" + encodeURIComponent(token))
+			.then((r) => r.json())
+			.then((body) => {
+				if (body && body.message) paint(body.message);
+			})
+			.catch(() => {});
+	}
+
+	setInterval(refresh, 10000);
+})();
+</script>
+{% endif %}
+{% endblock %}

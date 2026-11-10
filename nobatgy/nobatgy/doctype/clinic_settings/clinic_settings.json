@@ -95,7 +95,7 @@
    "fieldname": "whatsapp_provider",
    "fieldtype": "Select",
    "label": "Provider",
-   "options": "Meta"
+   "options": "Meta\nMock"
   },
   {
    "fieldname": "column_break_wa_1",

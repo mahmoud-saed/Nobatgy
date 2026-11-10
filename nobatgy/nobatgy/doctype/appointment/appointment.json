@@ -214,9 +214,12 @@
    "default": "Pending",
    "fieldname": "patient_confirmation",
    "fieldtype": "Select",
+   "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Patient Confirmation",
-   "options": "Pending\nConfirmed\nCancelled by Patient"
+   "options": "Pending\nConfirmed\nCancelled by Patient",
+   "read_only": 1,
+   "description": "Updated when the patient replies CONFIRM or CANCEL on WhatsApp."
   },
   {
    "fieldname": "column_break_wa",
@@ -237,7 +240,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-11-10 12:00:00.000000",
+ "modified": "2026-11-10 13:30:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Appointment",

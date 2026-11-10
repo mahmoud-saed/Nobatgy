@@ -28,6 +28,7 @@
   "handwriting_image",
   "section_followup",
   "follow_up_date",
+  "follow_up_reminder_sent_on",
   "approved_on",
   "approved_by"
  ],
@@ -178,6 +179,12 @@
    "label": "Follow-up Date"
   },
   {
+   "fieldname": "follow_up_reminder_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Follow-up Reminder Sent On",
+   "read_only": 1
+  },
+  {
    "fieldname": "approved_on",
    "fieldtype": "Datetime",
    "label": "Approved On",
@@ -193,7 +200,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 21:30:00.000000",
+ "modified": "2026-11-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Clinical Note",

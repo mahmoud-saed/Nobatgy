@@ -10,13 +10,23 @@
   "currency",
   "queue_section",
   "allow_multiple_inside",
-  "column_break_2",
-  "reminder_hours_before",
   "integrations_section",
   "speech_to_text_provider",
   "llm_provider",
-  "column_break_3",
-  "whatsapp_provider"
+  "whatsapp_section",
+  "whatsapp_enabled",
+  "whatsapp_provider",
+  "column_break_wa_1",
+  "reminder_hours_before",
+  "no_show_recovery_enabled",
+  "no_show_cooldown_days",
+  "document_share_expiry_hours",
+  "whatsapp_meta_section",
+  "whatsapp_phone_number_id",
+  "whatsapp_business_account_id",
+  "column_break_wa_2",
+  "whatsapp_access_token",
+  "whatsapp_webhook_verify_token"
  ],
  "fields": [
   {
@@ -54,20 +64,9 @@
    "description": "When unchecked, only one appointment may be Inside per doctor."
   },
   {
-   "fieldname": "column_break_2",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "reminder_hours_before",
-   "fieldtype": "Int",
-   "label": "WhatsApp Reminder Hours Before",
-   "default": "24",
-   "description": "Used in Phase 4 messaging."
-  },
-  {
    "fieldname": "integrations_section",
    "fieldtype": "Section Break",
-   "label": "Integrations (Phase 2+)"
+   "label": "Other Integrations"
   },
   {
    "fieldname": "speech_to_text_provider",
@@ -80,18 +79,92 @@
    "label": "LLM Provider"
   },
   {
-   "fieldname": "column_break_3",
+   "fieldname": "whatsapp_section",
+   "fieldtype": "Section Break",
+   "label": "WhatsApp"
+  },
+  {
+   "default": "0",
+   "fieldname": "whatsapp_enabled",
+   "fieldtype": "Check",
+   "label": "Enable WhatsApp Messaging"
+  },
+  {
+   "default": "Meta",
+   "depends_on": "whatsapp_enabled",
+   "fieldname": "whatsapp_provider",
+   "fieldtype": "Select",
+   "label": "Provider",
+   "options": "Meta"
+  },
+  {
+   "fieldname": "column_break_wa_1",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "whatsapp_provider",
+   "default": "24",
+   "depends_on": "whatsapp_enabled",
+   "description": "Hours before appointment to send reminder.",
+   "fieldname": "reminder_hours_before",
+   "fieldtype": "Int",
+   "label": "Reminder Hours Before"
+  },
+  {
+   "default": "1",
+   "depends_on": "whatsapp_enabled",
+   "fieldname": "no_show_recovery_enabled",
+   "fieldtype": "Check",
+   "label": "Send No-show Recovery Message"
+  },
+  {
+   "default": "7",
+   "depends_on": "eval:doc.whatsapp_enabled && doc.no_show_recovery_enabled",
+   "description": "Do not send another no-show recovery within this many days for the same patient.",
+   "fieldname": "no_show_cooldown_days",
+   "fieldtype": "Int",
+   "label": "No-show Cooldown (Days)"
+  },
+  {
+   "default": "72",
+   "depends_on": "whatsapp_enabled",
+   "fieldname": "document_share_expiry_hours",
+   "fieldtype": "Int",
+   "label": "Document Share Expiry (Hours)"
+  },
+  {
+   "depends_on": "eval:doc.whatsapp_enabled && doc.whatsapp_provider==\"Meta\"",
+   "fieldname": "whatsapp_meta_section",
+   "fieldtype": "Section Break",
+   "label": "Meta Cloud API"
+  },
+  {
+   "fieldname": "whatsapp_phone_number_id",
    "fieldtype": "Data",
-   "label": "WhatsApp Provider"
+   "label": "Phone Number ID"
+  },
+  {
+   "fieldname": "whatsapp_business_account_id",
+   "fieldtype": "Data",
+   "label": "Business Account ID"
+  },
+  {
+   "fieldname": "column_break_wa_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "whatsapp_access_token",
+   "fieldtype": "Password",
+   "label": "Access Token"
+  },
+  {
+   "fieldname": "whatsapp_webhook_verify_token",
+   "fieldtype": "Data",
+   "label": "Webhook Verify Token"
   }
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 00:00:00.000000",
+ "modified": "2026-11-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Clinic Settings",

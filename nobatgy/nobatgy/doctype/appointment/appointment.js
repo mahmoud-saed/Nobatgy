@@ -16,6 +16,22 @@ frappe.ui.form.on('Appointment', {
 			const color = frm.doc.patient_confirmation === 'Confirmed' ? 'green' : 'orange';
 			frm.dashboard.add_indicator(__('WhatsApp: {0}', [frm.doc.patient_confirmation]), color);
 		}
+
+		if (!frm.is_new()) {
+			frm.add_custom_button(__('Copy Queue Link'), () => {
+				frappe.call({
+					method: 'nobatgy.patient_services.queue_link.get_or_create_queue_link',
+					args: { appointment: frm.doc.name },
+					freeze: true,
+					callback(r) {
+						if (r.message && r.message.url) {
+							frappe.utils.copy_to_clipboard(r.message.url);
+							frappe.show_alert({ message: __('Queue link copied'), indicator: 'green' });
+						}
+					},
+				});
+			}, __('Share'));
+		}
 	},
 	consultation_type(frm) {
 		if (!frm.doc.consultation_type) {

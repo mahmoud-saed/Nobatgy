@@ -47,18 +47,23 @@ frappe.pages['patient_timeline'].on_page_load = function (wrapper) {
 						.map(
 							(row) => `
 					<div class="frappe-card nobatgy-timeline-item" style="padding:12px;margin-bottom:8px;cursor:pointer;"
-						data-doctype="${row.doctype}" data-name="${row.name}">
+						data-doctype="${row.doctype}" data-name="${row.name}" data-file="${frappe.utils.escape_html(row.file_url || '')}">
 						<div class="flex justify-between">
 							<strong>${frappe.utils.escape_html(row.title || row.doctype)}</strong>
 							<span class="text-muted small">${row.date || ''}</span>
 						</div>
 						<div class="small">${frappe.utils.escape_html(row.summary || '')}</div>
-						<div class="small text-muted">${row.status || ''} · ${row.doctor || ''}</div>
+						<div class="small text-muted">${row.status || ''}${row.doctor ? ' · ' + row.doctor : ''}${row.file_url ? ' · ' + __('File') : ''}</div>
 					</div>`
 						)
 						.join('')
 				);
 				box.find('.nobatgy-timeline-item').on('click', function () {
+					const file = $(this).data('file');
+					if (file) {
+						window.open(file, '_blank');
+						return;
+					}
 					frappe.set_route('Form', $(this).data('doctype'), $(this).data('name'));
 				});
 			},

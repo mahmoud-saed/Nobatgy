@@ -10,6 +10,9 @@
   "currency",
   "queue_section",
   "allow_multiple_inside",
+  "queue_link_extra_hours",
+  "column_break_queue_2",
+  "investigation_upload_expiry_hours",
   "integrations_section",
   "speech_to_text_provider",
   "llm_provider",
@@ -62,6 +65,23 @@
    "label": "Allow Multiple Patients Inside Same Doctor",
    "default": "0",
    "description": "When unchecked, only one appointment may be Inside per doctor."
+  },
+  {
+   "default": "6",
+   "description": "Queue view link expires this many hours after end of appointment day.",
+   "fieldname": "queue_link_extra_hours",
+   "fieldtype": "Int",
+   "label": "Queue Link Extra Hours"
+  },
+  {
+   "fieldname": "column_break_queue_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "72",
+   "fieldname": "investigation_upload_expiry_hours",
+   "fieldtype": "Int",
+   "label": "Investigation Upload Link Expiry (Hours)"
   },
   {
    "fieldname": "integrations_section",

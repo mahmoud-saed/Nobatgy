@@ -5,6 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "patient",
+  "patient_name",
   "relationship",
   "notes"
  ],
@@ -16,6 +17,14 @@
    "options": "Patient",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fetch_from": "patient.patient_name",
+   "fieldname": "patient_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Patient Name",
+   "read_only": 1
   },
   {
    "fieldname": "relationship",

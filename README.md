@@ -44,10 +44,64 @@ bench --site <site> migrate
 Import medicines: create **Medicine Import Run** → Start Import (uses long queue).  
 Data file (local only, no online API): `nobatgy/nobatgy/medicine/data/egyptian_medicines.csv`.
 
+## React SPA (`/frontend`)
+
+Custom staff UI is a Doppio Vite + React + TypeScript + Tailwind app living in `frontend/`.  
+Frappe Desk DocTypes and token `www` pages stay as-is.
+
+**Dev**
+
+```bash
+# terminal A — from frappe-bench
+bench start
+
+# terminal B
+cd apps/nobatgy/frontend
+yarn
+yarn dev
+```
+
+Vite defaults to `http://0.0.0.0:8080` and proxies `/api`, `/app`, etc. to the bench.  
+Production URL on the site: `/frontend` (login required).
+
+**Build (after frontend changes)**
+
+```bash
+cd apps/nobatgy/frontend
+yarn build
+bench --site nobatgy.localhost clear-cache
+```
+
+`yarn build` writes assets to `nobatgy/public/frontend/` and copies `index.html` → `nobatgy/www/frontend.html`.
+
+**Source layout**
+
+- `frontend/src/pages` — route screens  
+- `frontend/src/features/*` — reception, doctor, patients, appointments, clinical, messaging  
+- `frontend/src/lib` — `frappe-react-sdk` helpers  
+- `frontend/src/components` — layout / shared UI  
+
+Doppio CLI app must be installed on the bench (`bench get-app` + `install-app doppio`) for scaffolding helpers.
+
+### Demo accounts (local)
+
+```bash
+bench --site nobatgy.localhost execute nobatgy.setup.seed_demo.run
+```
+
+Password for all demo users: `nobatgy123`
+
+| Account | Login | Sees |
+|---------|-------|------|
+| Reception | `reception@nobatgy.local` | Reception board, patients, appointments, WhatsApp |
+| Doctor | `doctor@nobatgy.local` | Doctor board, patients, clinical notes / Rx |
+| Patient | `patient@nobatgy.local` | Patient portal (`/frontend/my`) + live queue link |
+
+Then open `/frontend` and sign in with each account.
+
 ## Still later
 - Phase 2 leftovers: voice-to-text, AI structuring
-- Phase 4: WhatsApp
-- Phase 5: digital queue page, investigation uploads
+- Rebuild reception/doctor boards in the React SPA
 
 ## License
 

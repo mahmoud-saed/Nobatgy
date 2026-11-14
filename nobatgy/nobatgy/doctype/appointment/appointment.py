@@ -107,17 +107,42 @@ class Appointment(Document):
 			frappe.throw(_("Discount % must be between 0 and 100"))
 
 	def sync_payment_status(self):
-		if not self.payment_status:
+		paid = flt(self.amount_paid)
+		due = flt(self.amount_due)
+
+		if paid < 0:
+			frappe.throw(_("Amount paid cannot be negative"))
+		if paid > due:
+			frappe.throw(_("Amount paid cannot exceed amount due"))
+
+		status = self.payment_status or "Unpaid"
+		if status not in ("Unpaid", "Paid", "Partial"):
+			frappe.throw(_("Invalid payment status: {0}").format(status))
+
+		# Explicit shortcuts adjust amount; otherwise keep amount_paid and derive status.
+		if status == "Paid":
+			paid = due
+			self.amount_paid = due
+		elif status == "Unpaid" and paid <= 0:
+			paid = 0
+			self.amount_paid = 0
+
+		if status == "Paid" or (due > 0 and paid >= due):
+			self.payment_status = "Paid"
+			if due > 0:
+				self.amount_paid = due
+		elif paid <= 0:
 			self.payment_status = "Unpaid"
-		if self.payment_status not in ("Unpaid", "Paid", "Partial"):
-			frappe.throw(_("Invalid payment status: {0}").format(self.payment_status))
+			self.amount_paid = 0
+		else:
+			self.payment_status = "Partial"
 
 		before = self.get_doc_before_save()
 		was = before.payment_status if before else None
 		if self.payment_status == "Paid":
 			if was != "Paid" or not self.paid_on:
 				self.paid_on = now_datetime()
-		elif self.payment_status == "Unpaid":
+		else:
 			self.paid_on = None
 
 	def assign_queue_number(self):

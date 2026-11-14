@@ -30,6 +30,7 @@
   "column_break_billing",
   "discount_amount",
   "amount_due",
+  "amount_paid",
   "paid_on",
   "section_insurance",
   "insurance_provider",
@@ -226,6 +227,12 @@
    "fieldtype": "Currency",
    "label": "Amount Due (EGP)",
    "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "amount_paid",
+   "fieldtype": "Currency",
+   "label": "Amount Paid (EGP)"
   },
   {
    "fieldname": "paid_on",

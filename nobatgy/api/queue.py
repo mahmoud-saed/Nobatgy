@@ -125,8 +125,14 @@ def get_reception_board(doctor: str | None = None, on_date: str | None = None) -
 			"consultation_price",
 			"payment_method",
 			"payment_status",
+			"discount_percent",
 			"discount_amount",
 			"amount_due",
+			"amount_paid",
+			"paid_on",
+			"notes",
+			"patient_confirmation",
+			"reminder_sent_on",
 			"queue_status",
 			"arrival_time",
 			"queue_number",
@@ -137,18 +143,58 @@ def get_reception_board(doctor: str | None = None, on_date: str | None = None) -
 		limit_page_length=500,
 	)
 
+	_attach_doctor_names(rows)
+	_attach_latest_whatsapp(rows)
+	return rows
+
+
+def _attach_doctor_names(rows: list[dict]) -> None:
 	doctor_ids = list({r.doctor for r in rows if r.doctor})
+	if not doctor_ids:
+		for row in rows:
+			row["doctor_name"] = None
+		return
+
 	doctor_names = {
 		d.name: d.doctor_name
 		for d in frappe.get_all(
 			"Doctor",
-			filters={"name": ["in", doctor_ids]} if doctor_ids else {"name": ["in", [""]]},
+			filters={"name": ["in", doctor_ids]},
 			fields=["name", "doctor_name"],
 		)
 	}
 	for row in rows:
 		row["doctor_name"] = doctor_names.get(row.doctor)
-	return rows
+
+
+def _attach_latest_whatsapp(rows: list[dict]) -> None:
+	"""Attach latest WhatsApp Message Log status per appointment (one batch query)."""
+	for row in rows:
+		row["last_wa_status"] = None
+		row["last_wa_event"] = None
+
+	names = [r.name for r in rows]
+	if not names:
+		return
+
+	logs = frappe.get_all(
+		"WhatsApp Message Log",
+		filters={"appointment": ["in", names]},
+		fields=["appointment", "status", "event_type"],
+		order_by="creation desc",
+		limit_page_length=2000,
+	)
+	latest: dict[str, dict] = {}
+	for log in logs:
+		if log.appointment not in latest:
+			latest[log.appointment] = log
+
+	for row in rows:
+		wa = latest.get(row.name)
+		if not wa:
+			continue
+		row["last_wa_status"] = wa.status
+		row["last_wa_event"] = wa.event_type
 
 
 @frappe.whitelist()
@@ -181,20 +227,46 @@ def set_queue_status(appointment: str, queue_status: str) -> dict:
 
 
 @frappe.whitelist()
-def set_payment_status(appointment: str, payment_status: str) -> dict:
-	"""Reception quick toggle for Paid / Unpaid / Partial."""
+def update_appointment_payment(
+	appointment: str,
+	payment_status: str | None = None,
+	payment_method: str | None = None,
+	discount_percent: float | None = None,
+	discount_amount: float | None = None,
+	amount_paid: float | None = None,
+) -> dict:
+	"""Reception payment update — status, method, discounts, and amount paid."""
 	_require_reception()
-	if payment_status not in ("Unpaid", "Paid", "Partial"):
-		frappe.throw(_("Invalid payment status: {0}").format(payment_status))
-
 	doc = frappe.get_doc("Appointment", appointment)
-	doc.payment_status = payment_status
+
+	if payment_method is not None:
+		doc.payment_method = payment_method
+	if discount_percent is not None:
+		doc.discount_percent = discount_percent
+	if discount_amount is not None:
+		doc.discount_amount = discount_amount
+	if amount_paid is not None:
+		doc.amount_paid = amount_paid
+	if payment_status is not None:
+		doc.payment_status = payment_status
+
 	doc.save()
 	return {
 		"name": doc.name,
 		"payment_status": doc.payment_status,
+		"payment_method": doc.payment_method,
+		"discount_percent": doc.discount_percent,
+		"discount_amount": doc.discount_amount,
+		"amount_due": doc.amount_due,
+		"amount_paid": doc.amount_paid,
 		"paid_on": str(doc.paid_on) if doc.paid_on else None,
 	}
+
+
+@frappe.whitelist()
+def set_payment_status(appointment: str, payment_status: str) -> dict:
+	"""Compat wrapper — prefer update_appointment_payment for rich updates."""
+	return update_appointment_payment(appointment=appointment, payment_status=payment_status)
 
 
 def _ensure_single_inside(doc) -> None:

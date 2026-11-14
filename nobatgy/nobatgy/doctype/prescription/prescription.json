@@ -121,8 +121,7 @@
    "fieldname": "items",
    "fieldtype": "Table",
    "label": "Items",
-   "options": "Prescription Item",
-   "reqd": 1
+   "options": "Prescription Item"
   },
   {
    "fieldname": "section_meta",

@@ -3,7 +3,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { RoleGate } from '@/components/layout/RoleGate'
 import { AppointmentDetailPage, AppointmentsPage } from '@/features/appointments'
 import { ClinicalNotePage, PrescriptionPage, TimelinePage } from '@/features/clinical'
-import { DoctorPage } from '@/features/doctor'
+import { ConsultationWorkspace, DoctorPage } from '@/features/doctor'
 import { WhatsAppLogPage } from '@/features/messaging'
 import { PatientDetailPage, PatientPortalPage, PatientsPage } from '@/features/patients'
 import { ReceptionPage } from '@/features/reception'
@@ -36,6 +36,14 @@ export function AppRoutes() {
 					element={
 						<RoleGate area="doctor">
 							<DoctorPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="doctor/consult/:appointmentId"
+					element={
+						<RoleGate area="doctor">
+							<ConsultationWorkspace />
 						</RoleGate>
 					}
 				/>

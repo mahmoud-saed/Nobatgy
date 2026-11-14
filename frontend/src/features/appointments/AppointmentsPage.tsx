@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
+import { BookAppointmentModal } from '@/features/reception/BookAppointmentModal'
 import { QueueGlance, QueueKanban } from '@/features/queue/QueueKanban'
 import { errMessage, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 import { todayISO } from '@/lib/format'
@@ -10,6 +10,7 @@ export function AppointmentsPage() {
 	const [date, setDate] = useState(todayISO())
 	const [busy, setBusy] = useState(false)
 	const [actionError, setActionError] = useState<string | null>(null)
+	const [bookOpen, setBookOpen] = useState(false)
 
 	const { data, isLoading, error, mutate } = useFrappeGetDocList<ReceptionRow>('Appointment', {
 		fields: [
@@ -94,9 +95,9 @@ export function AppointmentsPage() {
 						<button type="button" className="nb-btn-ghost" onClick={() => void mutate()}>
 							Refresh
 						</button>
-						<Link className="nb-btn-accent" to="/reception">
-							Reception today
-						</Link>
+						<button type="button" className="nb-btn-primary" onClick={() => setBookOpen(true)}>
+							Book
+						</button>
 					</>
 				}
 			/>
@@ -121,6 +122,13 @@ export function AppointmentsPage() {
 					/>
 				</>
 			) : null}
+
+			<BookAppointmentModal
+				open={bookOpen}
+				defaultDate={date}
+				onClose={() => setBookOpen(false)}
+				onCreated={() => void mutate()}
+			/>
 		</div>
 	)
 }

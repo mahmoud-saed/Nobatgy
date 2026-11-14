@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { BookAppointmentModal } from '@/features/reception/BookAppointmentModal'
-import { QueueGlance, QueueKanban } from '@/features/queue/QueueKanban'
+import { EditAppointmentModal } from '@/features/reception/EditAppointmentModal'
+import { PatientSidePanel } from '@/features/reception/PatientSidePanel'
+import { PaymentModal } from '@/features/reception/PaymentModal'
+import { columnIdsForBoard, QueueGlance, QueueKanban } from '@/features/queue/QueueKanban'
 import { errMessage, unwrapMessage, useFrappeEventListener, useFrappeGetCall, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 import { copyText } from '@/lib/format'
 import { playQueueAlert } from '@/lib/sound'
-import type { QueueStatus, ReceptionRow } from '@/lib/types'
+import type { BoardStatusFilter, QueueStatus, ReceptionRow } from '@/lib/types'
 
 export function ReceptionPage() {
 	const [doctor, setDoctor] = useState('')
 	const [search, setSearch] = useState('')
 	const [soundOn, setSoundOn] = useState(() => localStorage.getItem('nobatgy_reception_sound') !== '0')
+	const [showClosed, setShowClosed] = useState(false)
+	const [statusFilter, setStatusFilter] = useState<BoardStatusFilter>(null)
 	const [modal, setModal] = useState<'walkin' | 'book' | null>(null)
+	const [paymentRow, setPaymentRow] = useState<ReceptionRow | null>(null)
+	const [editId, setEditId] = useState<string | null>(null)
+	const [panelRow, setPanelRow] = useState<ReceptionRow | null>(null)
+	const [panelMessage, setPanelMessage] = useState<string | null>(null)
 	const [actionError, setActionError] = useState<string | null>(null)
 	const [busy, setBusy] = useState(false)
 	const prevWaiting = useRef<Set<string>>(new Set())
@@ -34,6 +43,7 @@ export function ReceptionPage() {
 	const { call: setQueueStatus } = useFrappePostCall('nobatgy.api.queue.set_queue_status')
 	const { call: setPaymentStatus } = useFrappePostCall('nobatgy.api.queue.set_payment_status')
 	const { call: getQueueLink } = useFrappePostCall('nobatgy.patient_services.queue_link.get_or_create_queue_link')
+	const { call: resendWhatsApp } = useFrappePostCall('nobatgy.api.messaging.resend_appointment_message')
 
 	useFrappeEventListener('nobatgy_queue_update', (event: { doctor?: string; queue_status?: string }) => {
 		if (doctor && event?.doctor && event.doctor !== doctor) return
@@ -54,14 +64,28 @@ export function ReceptionPage() {
 		initialized.current = true
 	}, [data])
 
+	useEffect(() => {
+		setPanelRow((cur) => {
+			if (!cur) return cur
+			return data.find((r) => r.name === cur.name) || cur
+		})
+	}, [data])
+
 	const filtered = useMemo(() => {
 		const q = search.trim().toLowerCase()
-		if (!q) return data
 		return data.filter((row) => {
+			if (statusFilter === 'closed') {
+				if (!['Cancelled', 'No-show'].includes(String(row.queue_status))) return false
+			} else if (statusFilter && row.queue_status !== statusFilter) {
+				return false
+			}
+			if (!q) return true
 			const hay = `${row.patient_name || ''} ${row.patient_mobile || ''} ${row.patient || ''}`.toLowerCase()
 			return hay.includes(q)
 		})
-	}, [data, search])
+	}, [data, search, statusFilter])
+
+	const columnIds = useMemo(() => columnIdsForBoard(showClosed, statusFilter), [showClosed, statusFilter])
 
 	async function onMove(appointment: string, queue_status: QueueStatus) {
 		setBusy(true)
@@ -91,11 +115,34 @@ export function ReceptionPage() {
 
 	async function onQueueLink(appointment: string) {
 		setActionError(null)
+		setPanelMessage(null)
 		try {
 			const res = unwrapMessage<{ url?: string }>(await getQueueLink({ appointment }))
-			if (res?.url) await copyText(res.url)
+			if (res?.url) {
+				await copyText(res.url)
+				setPanelMessage('Queue link copied')
+			}
 		} catch (e) {
 			setActionError(errMessage(e))
+		}
+	}
+
+	async function onResendWhatsApp(appointment: string) {
+		setBusy(true)
+		setActionError(null)
+		setPanelMessage(null)
+		try {
+			const res = unwrapMessage<{ queued?: boolean; status?: string; reason?: string; log?: string }>(
+				await resendWhatsApp({ appointment, event_type: 'booking_confirmation' })
+			)
+			await mutate()
+			if (res?.queued) setPanelMessage('WhatsApp confirmation queued')
+			else if (res?.reason) setActionError(res.reason)
+			else setPanelMessage(`WhatsApp ${res?.status || 'updated'}`)
+		} catch (e) {
+			setActionError(errMessage(e))
+		} finally {
+			setBusy(false)
 		}
 	}
 
@@ -138,7 +185,7 @@ export function ReceptionPage() {
 				}
 			/>
 
-			<div className="mb-4 grid gap-2 md:grid-cols-[1fr_1fr_auto]">
+			<div className="mb-4 grid gap-2 md:grid-cols-[1fr_1fr_auto_auto]">
 				<select className="nb-input" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
 					<option value="">All doctors</option>
 					{(doctors || []).map((d) => (
@@ -148,7 +195,24 @@ export function ReceptionPage() {
 					))}
 				</select>
 				<input className="nb-input" placeholder="Search name / phone" value={search} onChange={(e) => setSearch(e.target.value)} />
-				<button type="button" className="nb-btn-ghost" onClick={() => setSearch('')}>
+				<button
+					type="button"
+					className={showClosed || statusFilter === 'closed' ? 'nb-btn-primary' : 'nb-btn-ghost'}
+					onClick={() => {
+						if (statusFilter === 'closed') setStatusFilter(null)
+						setShowClosed((v) => !v)
+					}}
+				>
+					{showClosed || statusFilter === 'closed' ? 'Hide closed' : 'Show closed'}
+				</button>
+				<button
+					type="button"
+					className="nb-btn-ghost"
+					onClick={() => {
+						setSearch('')
+						setStatusFilter(null)
+					}}
+				>
 					Clear
 				</button>
 			</div>
@@ -163,14 +227,28 @@ export function ReceptionPage() {
 
 			{!isLoading && !error ? (
 				<>
-					<QueueGlance rows={data} />
+					<QueueGlance
+						rows={data}
+						active={statusFilter}
+						onFilter={(next) => {
+							setStatusFilter(next)
+							if (next === 'closed') setShowClosed(true)
+						}}
+					/>
 					<QueueKanban
 						rows={filtered}
 						busy={busy}
-						columnIds={['arriving', 'waiting', 'inside', 'done']}
+						columnIds={columnIds}
 						onMove={onMove}
 						onPayment={(a, p) => void onPayment(a, p)}
+						onOpenPayment={(row) => setPaymentRow(row)}
+						onEdit={(row) => setEditId(row.name)}
+						onPatient={(row) => {
+							setPanelMessage(null)
+							setPanelRow(row)
+						}}
 						onQueueLink={(a) => void onQueueLink(a)}
+						onResendWhatsApp={(a) => void onResendWhatsApp(a)}
 					/>
 				</>
 			) : null}
@@ -180,6 +258,33 @@ export function ReceptionPage() {
 				walkIn={modal === 'walkin'}
 				onClose={() => setModal(null)}
 				onCreated={() => void mutate()}
+			/>
+			<PaymentModal
+				open={!!paymentRow}
+				row={paymentRow}
+				onClose={() => setPaymentRow(null)}
+				onSaved={() => void mutate()}
+			/>
+			{editId ? (
+				<EditAppointmentModal
+					open={!!editId}
+					appointmentId={editId}
+					onClose={() => setEditId(null)}
+					onSaved={() => void mutate()}
+				/>
+			) : null}
+			<PatientSidePanel
+				open={!!panelRow}
+				patientId={panelRow?.patient || null}
+				appointment={panelRow}
+				busy={busy}
+				message={panelMessage}
+				onClose={() => {
+					setPanelRow(null)
+					setPanelMessage(null)
+				}}
+				onQueueLink={(a) => void onQueueLink(a)}
+				onResendWhatsApp={(a) => void onResendWhatsApp(a)}
 			/>
 		</div>
 	)

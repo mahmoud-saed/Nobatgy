@@ -295,7 +295,7 @@ def _ensure_single_inside(doc) -> None:
 
 @frappe.whitelist()
 def get_doctor_board() -> dict:
-	"""Current Inside patient + waiting list for the logged-in doctor."""
+	"""Current Inside patient + waiting + completed today for the logged-in doctor."""
 	doctor = _doctor_for_user()
 	roles = set(frappe.get_roles())
 	if not doctor and not roles.intersection({"System Manager", "Nobatgy Clinic Admin"}):
@@ -304,6 +304,17 @@ def get_doctor_board() -> dict:
 	filters_base: dict = {"appointment_date": today()}
 	if doctor:
 		filters_base["doctor"] = doctor
+
+	queue_row_fields = [
+		"name",
+		"patient",
+		"patient_name",
+		"queue_number",
+		"appointment_time",
+		"consultation_type",
+		"doctor",
+		"clinic",
+	]
 
 	current = frappe.get_all(
 		"Appointment",
@@ -316,6 +327,7 @@ def get_doctor_board() -> dict:
 			"consultation_type",
 			"consultation_price",
 			"queue_number",
+			"appointment_time",
 			"doctor",
 			"clinic",
 		],
@@ -325,10 +337,43 @@ def get_doctor_board() -> dict:
 	waiting = frappe.get_all(
 		"Appointment",
 		filters={**filters_base, "queue_status": "Waiting"},
-		fields=["name", "patient", "patient_name", "queue_number", "appointment_time", "doctor", "clinic"],
+		fields=queue_row_fields,
 		order_by="queue_number asc, creation asc",
 		limit_page_length=50,
 	)
+
+	completed = frappe.get_all(
+		"Appointment",
+		filters={**filters_base, "queue_status": "Done"},
+		fields=queue_row_fields + ["completed_time"],
+		order_by="completed_time desc, modified desc",
+		limit_page_length=20,
+	)
+
+	# Thin daily summary — one light get_all of statuses (no separate endpoint).
+	status_rows = frappe.get_all(
+		"Appointment",
+		filters=filters_base,
+		fields=["queue_status"],
+		limit_page_length=500,
+	)
+	counts: dict[str, int] = {}
+	for row in status_rows:
+		status = row.queue_status or ""
+		counts[status] = counts.get(status, 0) + 1
+	waiting_n = counts.get("Waiting", 0)
+	inside_n = counts.get("Inside", 0)
+	done_n = counts.get("Done", 0)
+	booked_n = counts.get("Booked", 0)
+	# Scheduled = active day load (exclude Cancelled).
+	scheduled = sum(n for s, n in counts.items() if s != "Cancelled")
+	summary = {
+		"scheduled": scheduled,
+		"waiting": waiting_n,
+		"inside": inside_n,
+		"done": done_n,
+		"remaining": booked_n + waiting_n + inside_n,
+	}
 
 	note_filters: dict = {}
 	if doctor:
@@ -345,6 +390,8 @@ def get_doctor_board() -> dict:
 		"doctor": doctor,
 		"current": current[0] if current else None,
 		"waiting": waiting,
+		"completed": completed,
+		"summary": summary,
 		"recent_notes": recent_notes,
 		"doctor_can_call_next": doctor_queue_control_enabled(),
 		"allow_multiple_inside": bool(

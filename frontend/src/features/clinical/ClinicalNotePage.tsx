@@ -35,8 +35,15 @@ const FIELDS: Array<{ key: keyof Note; label: string; rows?: number }> = [
 	{ key: 'additional_notes', label: 'Additional notes', rows: 3 },
 ]
 
-export function ClinicalNotePage() {
-	const { noteId = '' } = useParams()
+export function ClinicalNotePage({
+	noteId: noteIdProp,
+	embedded = false,
+}: {
+	noteId?: string
+	embedded?: boolean
+} = {}) {
+	const { noteId: paramId = '' } = useParams()
+	const noteId = noteIdProp || paramId
 	const { data, error, isLoading, mutate } = useFrappeGetDoc<Note>('Clinical Note', noteId)
 	const { updateDoc, loading: saving } = useFrappeUpdateDoc()
 	const { call: saveHandwriting, loading: savingHw } = useFrappePostCall('nobatgy.api.clinical.save_handwriting')
@@ -89,50 +96,63 @@ export function ClinicalNotePage() {
 
 	const approved = data.note_status === 'Approved'
 
+	const actions = (
+		<>
+			{!embedded && data.patient ? (
+				<Link className="nb-btn-ghost" to={`/patients/${data.patient}/timeline`}>
+					Timeline
+				</Link>
+			) : null}
+			<button type="button" className="nb-btn-ghost" onClick={() => setPadOpen(true)}>
+				Handwriting
+			</button>
+			<a className="nb-btn-ghost" href={printUrl('Clinical Note', data.name, 'Medical Opinion')} target="_blank" rel="noreferrer">
+				Print opinion
+			</a>
+			{approved ? (
+				<button type="button" className="nb-btn-accent" onClick={() => setShareOpen(true)}>
+					Share
+				</button>
+			) : null}
+			<button type="button" className="nb-btn-primary" disabled={saving} onClick={() => void save()}>
+				{saving ? 'Saving…' : 'Save'}
+			</button>
+			{!approved ? (
+				<button type="button" className="nb-btn-accent" disabled={saving} onClick={() => void save({ note_status: 'Approved' })}>
+					Approve
+				</button>
+			) : null}
+		</>
+	)
+
 	return (
 		<div>
-			<PageHeader
-				eyebrow="Clinical note"
-				title={data.patient_name || data.name}
-				subtitle={`${data.consultation_date || ''} · ${data.doctor || ''}`}
-				actions={
-					<>
-						{data.patient ? (
-							<Link className="nb-btn-ghost" to={`/patients/${data.patient}/timeline`}>
-								Timeline
+			{embedded ? (
+				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+					<div className="flex flex-wrap items-center gap-2">
+						<SoftBadge>{data.note_status || 'Draft'}</SoftBadge>
+						<span className="text-sm text-ink/55">{data.name}</span>
+					</div>
+					<div className="flex flex-wrap gap-2">{actions}</div>
+				</div>
+			) : (
+				<>
+					<PageHeader
+						eyebrow="Clinical note"
+						title={data.patient_name || data.name}
+						subtitle={`${data.consultation_date || ''} · ${data.doctor || ''}`}
+						actions={actions}
+					/>
+					<div className="mb-4 flex flex-wrap gap-2">
+						<SoftBadge>{data.note_status || 'Draft'}</SoftBadge>
+						{data.appointment ? (
+							<Link className="text-sm font-semibold text-brand underline-offset-2 hover:underline" to={`/appointments/${data.appointment}`}>
+								Appointment {data.appointment}
 							</Link>
 						) : null}
-						<button type="button" className="nb-btn-ghost" onClick={() => setPadOpen(true)}>
-							Handwriting
-						</button>
-						<a className="nb-btn-ghost" href={printUrl('Clinical Note', data.name, 'Medical Opinion')} target="_blank" rel="noreferrer">
-							Print opinion
-						</a>
-						{approved ? (
-							<button type="button" className="nb-btn-accent" onClick={() => setShareOpen(true)}>
-								Share
-							</button>
-						) : null}
-						<button type="button" className="nb-btn-primary" disabled={saving} onClick={() => void save()}>
-							{saving ? 'Saving…' : 'Save'}
-						</button>
-						{!approved ? (
-							<button type="button" className="nb-btn-accent" disabled={saving} onClick={() => void save({ note_status: 'Approved' })}>
-								Approve
-							</button>
-						) : null}
-					</>
-				}
-			/>
-
-			<div className="mb-4 flex flex-wrap gap-2">
-				<SoftBadge>{data.note_status || 'Draft'}</SoftBadge>
-				{data.appointment ? (
-					<Link className="text-sm font-semibold text-brand underline-offset-2 hover:underline" to={`/appointments/${data.appointment}`}>
-						Appointment {data.appointment}
-					</Link>
-				) : null}
-			</div>
+					</div>
+				</>
+			)}
 			{msg ? <p className="mb-3 text-sm text-brand">{msg}</p> : null}
 			{err ? <div className="mb-3"><ErrorBlock message={err} /></div> : null}
 

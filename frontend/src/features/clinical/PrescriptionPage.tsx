@@ -31,8 +31,15 @@ type Rx = {
 	items?: RxItem[]
 }
 
-export function PrescriptionPage() {
-	const { prescriptionId = '' } = useParams()
+export function PrescriptionPage({
+	prescriptionId: prescriptionIdProp,
+	embedded = false,
+}: {
+	prescriptionId?: string
+	embedded?: boolean
+} = {}) {
+	const { prescriptionId: paramId = '' } = useParams()
+	const prescriptionId = prescriptionIdProp || paramId
 	const { data, error, isLoading, mutate } = useFrappeGetDoc<Rx>('Prescription', prescriptionId)
 	const { updateDoc, loading: saving } = useFrappeUpdateDoc()
 	const { call: searchMedicines } = useFrappePostCall('nobatgy.api.medicine.search_medicines')
@@ -113,47 +120,60 @@ export function PrescriptionPage() {
 
 	const approved = data.prescription_status === 'Approved'
 
+	const actions = (
+		<>
+			{!embedded && data.patient ? (
+				<Link className="nb-btn-ghost" to={`/patients/${data.patient}`}>
+					Patient
+				</Link>
+			) : null}
+			<a className="nb-btn-ghost" href={printUrl('Prescription', data.name, 'Prescription Print')} target="_blank" rel="noreferrer">
+				Print
+			</a>
+			{approved ? (
+				<button type="button" className="nb-btn-accent" onClick={() => setShareOpen(true)}>
+					Share
+				</button>
+			) : null}
+			<button type="button" className="nb-btn-primary" disabled={saving || approved} onClick={() => void save()}>
+				{saving ? 'Saving…' : 'Save'}
+			</button>
+			{!approved ? (
+				<button type="button" className="nb-btn-accent" disabled={saving} onClick={() => void save({ prescription_status: 'Approved' })}>
+					Approve
+				</button>
+			) : null}
+		</>
+	)
+
 	return (
 		<div>
-			<PageHeader
-				eyebrow="Roshta"
-				title={data.patient_name || data.name}
-				subtitle={`${data.prescription_date || ''} · ${data.doctor || ''}`}
-				actions={
-					<>
-						{data.patient ? (
-							<Link className="nb-btn-ghost" to={`/patients/${data.patient}`}>
-								Patient
+			{embedded ? (
+				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+					<div className="flex flex-wrap items-center gap-2">
+						<SoftBadge>{data.prescription_status || 'Draft'}</SoftBadge>
+						<span className="text-sm text-ink/55">{data.name}</span>
+					</div>
+					<div className="flex flex-wrap gap-2">{actions}</div>
+				</div>
+			) : (
+				<>
+					<PageHeader
+						eyebrow="Roshta"
+						title={data.patient_name || data.name}
+						subtitle={`${data.prescription_date || ''} · ${data.doctor || ''}`}
+						actions={actions}
+					/>
+					<div className="mb-3 flex flex-wrap items-center gap-2">
+						<SoftBadge>{data.prescription_status || 'Draft'}</SoftBadge>
+						{data.appointment ? (
+							<Link className="text-sm font-semibold text-brand" to={`/appointments/${data.appointment}`}>
+								{data.appointment}
 							</Link>
 						) : null}
-						<a className="nb-btn-ghost" href={printUrl('Prescription', data.name, 'Prescription Print')} target="_blank" rel="noreferrer">
-							Print
-						</a>
-						{approved ? (
-							<button type="button" className="nb-btn-accent" onClick={() => setShareOpen(true)}>
-								Share
-							</button>
-						) : null}
-						<button type="button" className="nb-btn-primary" disabled={saving || approved} onClick={() => void save()}>
-							{saving ? 'Saving…' : 'Save'}
-						</button>
-						{!approved ? (
-							<button type="button" className="nb-btn-accent" disabled={saving} onClick={() => void save({ prescription_status: 'Approved' })}>
-								Approve
-							</button>
-						) : null}
-					</>
-				}
-			/>
-
-			<div className="mb-3 flex flex-wrap items-center gap-2">
-				<SoftBadge>{data.prescription_status || 'Draft'}</SoftBadge>
-				{data.appointment ? (
-					<Link className="text-sm font-semibold text-brand" to={`/appointments/${data.appointment}`}>
-						{data.appointment}
-					</Link>
-				) : null}
-			</div>
+					</div>
+				</>
+			)}
 			{msg ? <p className="mb-3 text-sm text-brand">{msg}</p> : null}
 			{err ? <div className="mb-3"><ErrorBlock message={err} /></div> : null}
 

@@ -4,29 +4,78 @@ import { errMessage, unwrapMessage, useFrappeCreateDoc, useFrappeGetDocList, use
 import { todayISO } from '@/lib/format'
 import type { PatientSearchHit } from '@/lib/types'
 
+type DuplicateMatch = {
+	name: string
+	patient_name?: string
+	mobile?: string
+	national_id?: string
+}
+
+type DuplicatePayload = {
+	blocking?: boolean
+	matches?: {
+		national_id?: DuplicateMatch[]
+		exact?: DuplicateMatch[]
+		mobile?: DuplicateMatch[]
+	}
+}
+
+type ConflictHit = {
+	name: string
+	patient_name?: string
+	appointment_time?: string
+	queue_status?: string
+}
+
 type Props = {
 	open: boolean
 	walkIn?: boolean
+	defaultDate?: string
 	onClose: () => void
 	onCreated: () => void
 }
 
-export function BookAppointmentModal({ open, walkIn, onClose, onCreated }: Props) {
+function flattenDuplicates(payload: DuplicatePayload | null | undefined): DuplicateMatch[] {
+	if (!payload?.matches) return []
+	const seen = new Set<string>()
+	const out: DuplicateMatch[] = []
+	for (const group of [payload.matches.national_id, payload.matches.exact, payload.matches.mobile]) {
+		for (const row of group || []) {
+			if (!row?.name || seen.has(row.name)) continue
+			seen.add(row.name)
+			out.push(row)
+		}
+	}
+	return out
+}
+
+export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCreated }: Props) {
 	const [query, setQuery] = useState('')
 	const [patient, setPatient] = useState<PatientSearchHit | null>(null)
 	const [doctor, setDoctor] = useState('')
 	const [clinic, setClinic] = useState('')
 	const [consultationType, setConsultationType] = useState('')
 	const [price, setPrice] = useState('')
-	const [date, setDate] = useState(todayISO())
+	const [date, setDate] = useState(defaultDate || todayISO())
 	const [time, setTime] = useState('09:00:00')
+	const [notes, setNotes] = useState('')
 	const [firstName, setFirstName] = useState('')
 	const [mobile, setMobile] = useState('')
+	const [hits, setHits] = useState<PatientSearchHit[]>([])
+	const [dupes, setDupes] = useState<DuplicatePayload | null>(null)
+	const [forceCreate, setForceCreate] = useState(false)
 	const [error, setError] = useState<string | null>(null)
+	const [success, setSuccess] = useState<string | null>(null)
 	const [busy, setBusy] = useState(false)
 
 	const { call: searchPatients } = useFrappePostCall<{ message?: PatientSearchHit[] } | PatientSearchHit[]>(
 		'nobatgy.api.patient.search_patients'
+	)
+	const { call: checkDuplicates } = useFrappePostCall<DuplicatePayload | { message: DuplicatePayload }>(
+		'nobatgy.api.patient.check_duplicates'
+	)
+	const { call: checkConflicts } = useFrappePostCall<ConflictHit[] | { message: ConflictHit[] }>(
+		'nobatgy.api.appointment.check_appointment_conflicts'
 	)
 	const { call: createPatient } = useFrappePostCall('nobatgy.api.patient.create_patient_if_needed')
 	const { createDoc } = useFrappeCreateDoc()
@@ -45,19 +94,23 @@ export function BookAppointmentModal({ open, walkIn, onClose, onCreated }: Props
 		limit: 50,
 	})
 
-	const [hits, setHits] = useState<PatientSearchHit[]>([])
-
 	useEffect(() => {
 		if (!open) return
 		setError(null)
+		setSuccess(null)
 		setPatient(null)
 		setQuery('')
+		setHits([])
+		setDupes(null)
+		setForceCreate(false)
 		setFirstName('')
 		setMobile('')
-		setDate(todayISO())
+		setNotes('')
+		setDate(defaultDate || todayISO())
+		setTime(walkIn ? new Date().toTimeString().slice(0, 8) : '09:00:00')
 		if (clinics?.length && !clinic) setClinic(clinics[0].name)
 		if (doctors?.length && !doctor) setDoctor(doctors[0].name)
-	}, [open])
+	}, [open, defaultDate, walkIn])
 
 	useEffect(() => {
 		const t = types?.find((x) => x.name === consultationType)
@@ -78,28 +131,94 @@ export function BookAppointmentModal({ open, walkIn, onClose, onCreated }: Props
 	}, [query, searchPatients])
 
 	const title = walkIn ? 'Walk-in patient' : 'Book appointment'
+	const dupeList = useMemo(() => flattenDuplicates(dupes), [dupes])
 
 	const canSubmit = useMemo(() => {
 		return !!(patient || (firstName && mobile)) && doctor && clinic && consultationType && price && date
 	}, [patient, firstName, mobile, doctor, clinic, consultationType, price, date])
 
-	async function submit() {
+	function selectPatient(hit: PatientSearchHit | DuplicateMatch) {
+		setPatient({
+			name: hit.name,
+			patient_name: hit.patient_name,
+			mobile: hit.mobile,
+			national_id: 'national_id' in hit ? hit.national_id : undefined,
+		})
+		setQuery('')
+		setHits([])
+		setDupes(null)
+		setForceCreate(false)
+		setFirstName('')
+		setMobile('')
+	}
+
+	async function resolvePatientId(allowForceCreate: boolean): Promise<string> {
+		if (patient?.name) return patient.name
+
+		const payload = unwrapMessage<DuplicatePayload>(
+			await checkDuplicates({
+				patient_name: firstName,
+				mobile,
+			})
+		)
+		const matches = flattenDuplicates(payload)
+		if (matches.length && !allowForceCreate) {
+			setDupes(payload || { matches: {} })
+			throw new Error(
+				payload?.blocking
+					? 'Possible duplicate found — select an existing patient.'
+					: 'Similar patients found — select one or create anyway.'
+			)
+		}
+		if (matches.length && allowForceCreate && payload?.blocking) {
+			setDupes(payload || { blocking: true, matches: {} })
+			throw new Error('Possible duplicate found — select an existing patient.')
+		}
+
+		const created = unwrapMessage<string>(
+			await createPatient({
+				payload: {
+					first_name: firstName,
+					mobile,
+					clinic,
+				},
+			})
+		)
+		if (!created) throw new Error('Could not create patient')
+		return created
+	}
+
+	async function ensureNoConflicts() {
+		const conflicts =
+			unwrapMessage<ConflictHit[]>(
+				await checkConflicts({
+					doctor,
+					appointment_date: date,
+					appointment_time: time || '09:00:00',
+					consultation_type: consultationType || undefined,
+				})
+			) || []
+		if (!conflicts.length) return
+		const labels = conflicts
+			.slice(0, 3)
+			.map((c) => `${c.patient_name || c.name} @ ${String(c.appointment_time || '').slice(0, 5)}`)
+			.join(', ')
+		const ok = window.confirm(
+			`This slot overlaps ${conflicts.length} existing appointment${conflicts.length > 1 ? 's' : ''}:\n${labels}${
+				conflicts.length > 3 ? '…' : ''
+			}\n\nBook anyway?`
+		)
+		if (!ok) throw new Error('Booking cancelled — schedule conflict')
+	}
+
+	async function submit(allowForceCreate = forceCreate) {
 		setBusy(true)
 		setError(null)
+		setSuccess(null)
 		try {
-			let patientId = patient?.name
-			if (!patientId) {
-				patientId = unwrapMessage<string>(
-					await createPatient({
-						payload: {
-							first_name: firstName,
-							mobile,
-							clinic,
-						},
-					})
-				)
-			}
-			if (!patientId) throw new Error('Could not resolve patient')
+			const patientId = await resolvePatientId(allowForceCreate)
+			setDupes(null)
+			await ensureNoConflicts()
 			await createDoc('Appointment', {
 				patient: patientId,
 				doctor,
@@ -108,14 +227,25 @@ export function BookAppointmentModal({ open, walkIn, onClose, onCreated }: Props
 				consultation_price: Number(price),
 				appointment_date: date,
 				appointment_time: time || undefined,
+				notes: notes.trim() || undefined,
 				is_walk_in: walkIn ? 1 : 0,
 				queue_status: walkIn ? 'Waiting' : 'Booked',
 				payment_status: 'Unpaid',
 			})
+			setSuccess(walkIn ? 'Walk-in checked in' : 'Appointment booked')
 			onCreated()
-			onClose()
+			window.setTimeout(() => onClose(), 800)
 		} catch (e) {
-			setError(errMessage(e))
+			const msg = errMessage(e)
+			if (
+				msg === 'Booking cancelled — schedule conflict' ||
+				msg.includes('Similar patients found') ||
+				msg.includes('Possible duplicate found')
+			) {
+				setError(null)
+			} else {
+				setError(msg)
+			}
 		} finally {
 			setBusy(false)
 		}
@@ -124,7 +254,8 @@ export function BookAppointmentModal({ open, walkIn, onClose, onCreated }: Props
 	return (
 		<Modal open={open} onClose={onClose} title={title} wide>
 			<div className="space-y-4">
-				{error ? <p className="text-sm text-accent">{error}</p> : null}
+				{error ? <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{error}</p> : null}
+				{success ? <p className="rounded-lg bg-[#e7f6f2] px-3 py-2 text-sm text-queue-done">{success}</p> : null}
 
 				<section>
 					<p className="nb-label mb-2">Patient</p>
@@ -140,7 +271,12 @@ export function BookAppointmentModal({ open, walkIn, onClose, onCreated }: Props
 						</div>
 					) : (
 						<>
-							<input className="nb-input" placeholder="Search name / phone / NID" value={query} onChange={(e) => setQuery(e.target.value)} />
+							<input
+								className="nb-input"
+								placeholder="Search name / phone / NID"
+								value={query}
+								onChange={(e) => setQuery(e.target.value)}
+							/>
 							{hits.length ? (
 								<ul className="mt-2 max-h-40 overflow-auto rounded-lg border border-surface-line">
 									{hits.map((hit) => (
@@ -148,25 +284,82 @@ export function BookAppointmentModal({ open, walkIn, onClose, onCreated }: Props
 											<button
 												type="button"
 												className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface-muted"
-												onClick={() => {
-													setPatient(hit)
-													setQuery('')
-													setHits([])
-												}}
+												onClick={() => selectPatient(hit)}
 											>
 												<span className="font-medium">{hit.patient_name || hit.name}</span>
-												<span className="text-xs text-ink/55">{hit.mobile}</span>
+												<span className="text-xs text-ink/55">
+													{hit.mobile}
+													{hit.national_id ? ` · ${hit.national_id}` : ''}
+												</span>
 											</button>
 										</li>
 									))}
 								</ul>
 							) : null}
 							<div className="mt-3 grid gap-2 sm:grid-cols-2">
-								<input className="nb-input" placeholder="New patient first name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-								<input className="nb-input" placeholder="Mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+								<input
+									className="nb-input"
+									placeholder="New patient first name"
+									value={firstName}
+									onChange={(e) => {
+										setFirstName(e.target.value)
+										setDupes(null)
+										setForceCreate(false)
+									}}
+								/>
+								<input
+									className="nb-input"
+									placeholder="Mobile"
+									value={mobile}
+									onChange={(e) => {
+										setMobile(e.target.value)
+										setDupes(null)
+										setForceCreate(false)
+									}}
+								/>
 							</div>
 						</>
 					)}
+
+					{!patient && dupeList.length ? (
+						<div className="mt-3 rounded-lg border border-accent/25 bg-accent/5 p-3">
+							<p className="text-sm font-medium text-ink">
+								{dupes?.blocking ? 'Matching patients found' : 'Similar patients found'}
+							</p>
+							<p className="mt-1 text-xs text-ink/55">
+								{dupes?.blocking
+									? 'Select an existing patient to continue.'
+									: 'Select an existing patient, or create a new one anyway.'}
+							</p>
+							<ul className="mt-2 max-h-36 space-y-1 overflow-auto">
+								{dupeList.map((row) => (
+									<li key={row.name}>
+										<button
+											type="button"
+											className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-paper"
+											onClick={() => selectPatient(row)}
+										>
+											<span className="font-medium">{row.patient_name || row.name}</span>
+											<span className="text-xs text-ink/50">{row.mobile}</span>
+										</button>
+									</li>
+								))}
+							</ul>
+							{!dupes?.blocking ? (
+								<button
+									type="button"
+									className="nb-btn-ghost mt-2 !py-1.5 text-sm"
+									onClick={() => {
+										setForceCreate(true)
+										void submit(true)
+									}}
+									disabled={busy}
+								>
+									Create new anyway
+								</button>
+							) : null}
+						</div>
+					) : null}
 				</section>
 
 				<section className="grid gap-3 sm:grid-cols-2">
@@ -215,17 +408,31 @@ export function BookAppointmentModal({ open, walkIn, onClose, onCreated }: Props
 							</label>
 							<label className="block text-sm">
 								<span className="mb-1 block font-medium">Time</span>
-								<input type="time" className="nb-input" value={time.slice(0, 5)} onChange={(e) => setTime(`${e.target.value}:00`)} />
+								<input
+									type="time"
+									className="nb-input"
+									value={time.slice(0, 5)}
+									onChange={(e) => setTime(`${e.target.value}:00`)}
+								/>
 							</label>
 						</>
 					) : null}
+					<label className="block text-sm sm:col-span-2">
+						<span className="mb-1 block font-medium">Notes (optional)</span>
+						<textarea
+							className="nb-input min-h-[72px] resize-y"
+							placeholder="Anything the doctor or next receptionist should know"
+							value={notes}
+							onChange={(e) => setNotes(e.target.value)}
+						/>
+					</label>
 				</section>
 
 				<div className="flex justify-end gap-2 pt-2">
-					<button type="button" className="nb-btn-ghost" onClick={onClose}>
+					<button type="button" className="nb-btn-ghost" onClick={onClose} disabled={busy}>
 						Cancel
 					</button>
-					<button type="button" className="nb-btn-accent" disabled={!canSubmit || busy} onClick={() => void submit()}>
+					<button type="button" className="nb-btn-accent" disabled={!canSubmit || busy || !!success} onClick={() => void submit()}>
 						{busy ? 'Saving…' : walkIn ? 'Check in walk-in' : 'Book'}
 					</button>
 				</div>

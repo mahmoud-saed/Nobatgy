@@ -14,8 +14,16 @@ export type ReceptionRow = {
 	consultation_price?: number
 	payment_method?: string
 	payment_status?: PaymentStatus | string
+	discount_percent?: number
 	discount_amount?: number
 	amount_due?: number
+	amount_paid?: number
+	paid_on?: string
+	notes?: string
+	patient_confirmation?: string
+	reminder_sent_on?: string
+	last_wa_status?: string | null
+	last_wa_event?: string | null
 	queue_status: QueueStatus | string
 	arrival_time?: string
 	queue_number?: number
@@ -23,18 +31,38 @@ export type ReceptionRow = {
 	clinic?: string
 }
 
-export type DoctorBoard = {
+export type BoardStatusFilter = 'Booked' | 'Waiting' | 'Inside' | 'Done' | 'closed' | null
+
+export type DoctorQueueRow = {
+	name: string
+	patient: string
+	patient_name?: string
+	patient_mobile?: string
+	queue_number?: number
+	appointment_time?: string
+	consultation_type?: string
+	consultation_price?: number
 	doctor?: string
-	current?: ReceptionRow | null
-	waiting: Array<{
-		name: string
-		patient: string
-		patient_name?: string
-		queue_number?: number
-		appointment_time?: string
-		doctor?: string
-		clinic?: string
-	}>
+	clinic?: string
+	completed_time?: string
+}
+
+export type DoctorBoardSummary = {
+	scheduled: number
+	waiting: number
+	inside: number
+	done: number
+	remaining: number
+}
+
+export type DoctorBoard = {
+	doctor?: string | null
+	current?: DoctorQueueRow | null
+	waiting: DoctorQueueRow[]
+	/** Today's Done visits (newest first). */
+	completed: DoctorQueueRow[]
+	/** Daily glance counts from A5. */
+	summary: DoctorBoardSummary
 	recent_notes: Array<{
 		name: string
 		patient_name?: string
@@ -45,6 +73,14 @@ export type DoctorBoard = {
 	allow_multiple_inside: boolean
 }
 
+export type VisitCompletionStatus = {
+	appointment: string
+	queue_status?: string
+	draft_notes: string[]
+	draft_prescriptions: string[]
+	has_drafts: boolean
+}
+
 export type TimelineEntry = {
 	doctype: string
 	name: string
@@ -53,13 +89,61 @@ export type TimelineEntry = {
 	title?: string
 	summary?: string
 	doctor?: string
+	file_url?: string | null
+}
+
+export type PatientInvestigationRow = {
+	name: string
+	title?: string
+	category?: string
+	source?: string
+	uploaded_on?: string
+	attach?: string | null
+	file_url?: string | null
+	notes?: string | null
+}
+
+export type ConsultationContext = {
+	appointment: {
+		name: string
+		patient?: string
+		patient_name?: string
+		patient_mobile?: string
+		doctor?: string
+		clinic?: string
+		appointment_date?: string
+		appointment_time?: string
+		consultation_type?: string
+		consultation_price?: number
+		queue_status?: string
+		queue_number?: number
+		payment_status?: string
+		is_walk_in?: number
+		notes?: string
+	}
+	patient: {
+		name: string
+		patient_name?: string
+		mobile?: string
+		dob?: string | null
+		sex?: string | null
+		medical_history_summary?: string | null
+		family_account?: string | null
+	} | null
+	clinical_note: { name: string; note_status?: string } | null
+	prescriptions: Array<{ name: string; prescription_status?: string; creation?: string }>
+	investigation_count: number
+	family: Array<{ patient?: string; patient_name?: string; relationship?: string }>
 }
 
 export type PatientSearchHit = {
 	name: string
 	patient_name?: string
 	mobile?: string
+	mobile_normalized?: string
 	national_id?: string
+	dob?: string
+	sex?: string
 	clinic?: string
 }
 
@@ -68,6 +152,44 @@ export type FamilyMember = {
 	patient_name?: string
 	relationship?: string
 	mobile?: string
+	is_self?: boolean
+}
+
+export type PatientReceptionContact = {
+	name: string
+	patient_name?: string
+	mobile?: string
+	email?: string
+	sex?: string
+	dob?: string
+	national_id?: string
+	status?: string
+	clinic?: string
+	whatsapp_consent?: number | boolean
+	family_account?: string
+	has_insurance?: number | boolean
+	insurance_provider?: string
+}
+
+export type PatientReceptionAppointment = {
+	name: string
+	appointment_date?: string
+	appointment_time?: string
+	doctor?: string
+	consultation_type?: string
+	queue_status?: string
+	payment_status?: string
+	amount_due?: number
+	amount_paid?: number
+	is_walk_in?: number
+}
+
+export type PatientReceptionSummary = {
+	contact: PatientReceptionContact
+	family: FamilyMember[]
+	recent_appointments: PatientReceptionAppointment[]
+	upcoming_appointments: PatientReceptionAppointment[]
+	outstanding_payments: number
 }
 
 export type MedicineHit = {
@@ -78,4 +200,13 @@ export type MedicineHit = {
 	generic_name?: string
 	category?: string
 	is_favorite?: number | boolean
+}
+
+/** Whether reception should offer WhatsApp booking resend for this row. */
+export function canResendBookingWhatsApp(row: ReceptionRow): boolean {
+	if (['Cancelled', 'No-show'].includes(String(row.queue_status))) return false
+	if (row.patient_confirmation === 'Cancelled by Patient') return false
+	if (row.last_wa_status === 'Failed' || row.last_wa_status === 'Skipped') return true
+	if (!row.patient_confirmation || row.patient_confirmation === 'Pending') return true
+	return false
 }

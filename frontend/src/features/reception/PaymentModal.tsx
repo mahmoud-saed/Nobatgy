@@ -1,0 +1,166 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Modal } from '@/components/ui/Modal'
+import { errMessage, useFrappePostCall } from '@/lib/frappe'
+import { egp } from '@/lib/format'
+import type { PaymentStatus, ReceptionRow } from '@/lib/types'
+
+type Props = {
+	open: boolean
+	row: ReceptionRow | null
+	onClose: () => void
+	onSaved: () => void
+}
+
+export function PaymentModal({ open, row, onClose, onSaved }: Props) {
+	const [status, setStatus] = useState<PaymentStatus>('Unpaid')
+	const [method, setMethod] = useState('Cash')
+	const [discountPercent, setDiscountPercent] = useState('0')
+	const [discountAmount, setDiscountAmount] = useState('0')
+	const [amountPaid, setAmountPaid] = useState('0')
+	const [error, setError] = useState<string | null>(null)
+	const [busy, setBusy] = useState(false)
+
+	const { call: updatePayment } = useFrappePostCall('nobatgy.api.queue.update_appointment_payment')
+
+	const price = Number(row?.consultation_price || 0)
+	const previewDue = useMemo(() => {
+		const pct = Number(discountPercent) || 0
+		const amt = Number(discountAmount) || 0
+		const discount = pct > 0 ? (price * pct) / 100 : amt
+		return Math.max(0, price - Math.min(Math.max(discount, 0), price))
+	}, [price, discountPercent, discountAmount])
+
+	const remaining = Math.max(0, previewDue - (Number(amountPaid) || 0))
+
+	useEffect(() => {
+		if (!open || !row) return
+		setError(null)
+		setStatus((row.payment_status as PaymentStatus) || 'Unpaid')
+		setMethod(row.payment_method || 'Cash')
+		setDiscountPercent(String(row.discount_percent ?? 0))
+		setDiscountAmount(String(row.discount_amount ?? 0))
+		setAmountPaid(String(row.amount_paid ?? 0))
+	}, [open, row])
+
+	async function save(override?: { payment_status?: PaymentStatus; amount_paid?: number }) {
+		if (!row) return
+		setBusy(true)
+		setError(null)
+		try {
+			await updatePayment({
+				appointment: row.name,
+				payment_status: override?.payment_status ?? status,
+				payment_method: method,
+				discount_percent: Number(discountPercent) || 0,
+				discount_amount: Number(discountAmount) || 0,
+				amount_paid: override?.amount_paid ?? (Number(amountPaid) || 0),
+			})
+			onSaved()
+			onClose()
+		} catch (e) {
+			setError(errMessage(e))
+		} finally {
+			setBusy(false)
+		}
+	}
+
+	async function markPaid() {
+		await save({ payment_status: 'Paid', amount_paid: previewDue })
+	}
+
+	if (!row) return null
+
+	return (
+		<Modal open={open} onClose={onClose} title="Payment">
+			<div className="space-y-4">
+				<div>
+					<p className="font-semibold text-ink">{row.patient_name || row.patient}</p>
+					<p className="text-sm text-ink/55">
+						{row.consultation_type || 'Consultation'} · price {egp(price)}
+					</p>
+				</div>
+
+				{error ? <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{error}</p> : null}
+
+				<div className="grid gap-3 sm:grid-cols-2">
+					<label className="block text-sm">
+						<span className="mb-1 block font-medium">Status</span>
+						<select className="nb-input" value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
+							<option value="Unpaid">Unpaid</option>
+							<option value="Partial">Partial</option>
+							<option value="Paid">Paid</option>
+						</select>
+					</label>
+					<label className="block text-sm">
+						<span className="mb-1 block font-medium">Method</span>
+						<select className="nb-input" value={method} onChange={(e) => setMethod(e.target.value)}>
+							<option value="Cash">Cash</option>
+							<option value="Insurance">Insurance</option>
+							<option value="Mixed">Mixed</option>
+						</select>
+					</label>
+					<label className="block text-sm">
+						<span className="mb-1 block font-medium">Discount %</span>
+						<input
+							className="nb-input"
+							type="number"
+							min={0}
+							max={100}
+							value={discountPercent}
+							onChange={(e) => {
+								setDiscountPercent(e.target.value)
+								if (Number(e.target.value) > 0) setDiscountAmount('0')
+							}}
+						/>
+					</label>
+					<label className="block text-sm">
+						<span className="mb-1 block font-medium">Discount amount</span>
+						<input
+							className="nb-input"
+							type="number"
+							min={0}
+							value={discountAmount}
+							onChange={(e) => {
+								setDiscountAmount(e.target.value)
+								if (Number(e.target.value) > 0) setDiscountPercent('0')
+							}}
+						/>
+					</label>
+					<label className="block text-sm">
+						<span className="mb-1 block font-medium">Amount paid</span>
+						<input
+							className="nb-input"
+							type="number"
+							min={0}
+							value={amountPaid}
+							onChange={(e) => setAmountPaid(e.target.value)}
+						/>
+					</label>
+				</div>
+
+				<div className="rounded-xl bg-surface-muted px-3 py-3 text-sm">
+					<div className="flex justify-between gap-2">
+						<span className="text-ink/55">Amount due</span>
+						<span className="font-semibold">{egp(previewDue)}</span>
+					</div>
+					<div className="mt-1 flex justify-between gap-2">
+						<span className="text-ink/55">Remaining</span>
+						<span className="font-semibold">{egp(remaining)}</span>
+					</div>
+				</div>
+
+				<div className="flex flex-wrap justify-end gap-2 pt-1">
+					<button type="button" className="nb-btn-ghost" onClick={onClose} disabled={busy}>
+						Cancel
+					</button>
+					<button type="button" className="nb-btn-ghost" disabled={busy} onClick={() => void markPaid()}>
+						Mark paid
+					</button>
+					<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void save()}>
+						{busy ? 'Saving…' : 'Save payment'}
+					</button>
+				</div>
+			</div>
+		</Modal>
+	)
+}

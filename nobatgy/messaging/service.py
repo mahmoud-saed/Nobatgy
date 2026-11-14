@@ -41,6 +41,7 @@ def enqueue_message(
 	clinic: str | None = None,
 	to_mobile: str | None = None,
 	context: dict[str, Any] | None = None,
+	force_resend: bool = False,
 ) -> str | None:
 	"""Create a WhatsApp Message Log and enqueue send when eligible.
 
@@ -57,6 +58,7 @@ def enqueue_message(
 			clinic=clinic,
 			to_mobile=to_mobile,
 			context=context or {},
+			force_resend=force_resend,
 		)
 	except Exception:
 		frappe.log_error(title="Nobatgy WhatsApp enqueue failed", message=frappe.get_traceback())
@@ -87,6 +89,7 @@ def _enqueue_message(
 	clinic: str | None,
 	to_mobile: str | None,
 	context: dict[str, Any],
+	force_resend: bool = False,
 ) -> str | None:
 	if event_type not in OUTBOUND_EVENTS:
 		frappe.throw(frappe._("Invalid WhatsApp event type: {0}").format(event_type))
@@ -111,6 +114,7 @@ def _enqueue_message(
 		reference_doctype=reference_doctype,
 		reference_name=reference_name,
 		mobile=mobile,
+		force_resend=force_resend,
 	)
 
 	body = ""
@@ -196,6 +200,7 @@ def _skip_reason(
 	reference_doctype: str | None,
 	reference_name: str | None,
 	mobile: str | None,
+	force_resend: bool = False,
 ) -> str | None:
 	if not settings.whatsapp_enabled:
 		return "WhatsApp disabled in Clinic Settings"
@@ -210,24 +215,25 @@ def _skip_reason(
 	if not mobile:
 		return "Invalid or missing mobile number"
 
-	if event_type == EVENT_APPOINTMENT_REMINDER and appointment:
+	if event_type == EVENT_APPOINTMENT_REMINDER and appointment and not force_resend:
 		if frappe.db.get_value("Appointment", appointment, "reminder_sent_on"):
 			return "Reminder already sent for this appointment"
 
 	if event_type == EVENT_NO_SHOW_RECOVERY:
 		if not settings.no_show_recovery_enabled:
 			return "No-show recovery disabled"
-		if appointment and frappe.db.get_value("Appointment", appointment, "no_show_recovery_sent_on"):
-			return "No-show recovery already sent for this appointment"
-		cooldown = int(settings.no_show_cooldown_days or 0)
-		if patient and cooldown > 0 and _patient_has_recent_no_show_recovery(patient, cooldown):
-			return f"No-show recovery cooldown ({cooldown} days)"
+		if not force_resend:
+			if appointment and frappe.db.get_value("Appointment", appointment, "no_show_recovery_sent_on"):
+				return "No-show recovery already sent for this appointment"
+			cooldown = int(settings.no_show_cooldown_days or 0)
+			if patient and cooldown > 0 and _patient_has_recent_no_show_recovery(patient, cooldown):
+				return f"No-show recovery cooldown ({cooldown} days)"
 
 	if event_type == EVENT_FOLLOW_UP_REMINDER and reference_doctype == "Clinical Note" and reference_name:
 		if frappe.db.get_value("Clinical Note", reference_name, "follow_up_reminder_sent_on"):
 			return "Follow-up reminder already sent for this note"
 
-	if event_type == EVENT_BOOKING_CONFIRMATION and appointment:
+	if event_type == EVENT_BOOKING_CONFIRMATION and appointment and not force_resend:
 		existing = frappe.db.exists(
 			"WhatsApp Message Log",
 			{

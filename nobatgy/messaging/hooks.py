@@ -17,10 +17,7 @@ from nobatgy.messaging.service import enqueue_message
 
 def on_appointment_after_insert(doc, method: str | None = None) -> None:
 	"""T12 — booking confirmation after a new Appointment is inserted."""
-	try:
-		_enqueue_booking_confirmation(doc)
-	except Exception:
-		frappe.log_error(title="Nobatgy booking confirmation hook failed", message=frappe.get_traceback())
+	notify_booking_confirmation(doc)
 
 
 def on_appointment_no_show(appointment_name: str) -> None:
@@ -29,6 +26,14 @@ def on_appointment_no_show(appointment_name: str) -> None:
 		_enqueue_no_show_recovery(appointment_name)
 	except Exception:
 		frappe.log_error(title="Nobatgy no-show recovery hook failed", message=frappe.get_traceback())
+
+
+def notify_booking_confirmation(doc) -> None:
+	"""Public entry for booking confirmation (insert, reschedule, resend)."""
+	try:
+		_enqueue_booking_confirmation(doc)
+	except Exception:
+		frappe.log_error(title="Nobatgy booking confirmation failed", message=frappe.get_traceback())
 
 
 def _enqueue_booking_confirmation(doc) -> None:

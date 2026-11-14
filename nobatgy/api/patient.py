@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Nobatgy and contributors
 # For license information, please see license.txt
 
-"""Patient search and dedupe helpers (FR-04)."""
+"""Patient search, dedupe, and reception summary helpers."""
 
 from __future__ import annotations
 
@@ -9,9 +9,20 @@ from typing import Any
 
 import frappe
 from frappe import _
+from frappe.utils import cint, today
 
+from nobatgy.patient_services import family as family_svc
 from nobatgy.utils.patient_dedupe import duplicates_payload
 from nobatgy.utils.phone import normalize_egyptian_mobile
+
+STAFF_ROLES = frozenset(
+	{"System Manager", "Nobatgy Clinic Admin", "Nobatgy Receptionist", "Nobatgy Doctor"}
+)
+
+
+def _require_staff() -> None:
+	if not set(frappe.get_roles()).intersection(STAFF_ROLES):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
 @frappe.whitelist()
@@ -162,3 +173,82 @@ def create_patient_if_needed(payload: dict | str) -> str:
 	)
 	doc.insert()
 	return doc.name
+
+
+@frappe.whitelist()
+def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any]:
+	"""Compact reception side-panel payload — no clinical notes or investigations."""
+	_require_staff()
+	if not patient or not frappe.db.exists("Patient", patient):
+		frappe.throw(_("Patient not found"))
+
+	limit = min(max(cint(limit) or 5, 1), 20)
+	contact = frappe.db.get_value(
+		"Patient",
+		patient,
+		[
+			"name",
+			"patient_name",
+			"mobile",
+			"email",
+			"sex",
+			"dob",
+			"national_id",
+			"status",
+			"clinic",
+			"whatsapp_consent",
+			"family_account",
+			"has_insurance",
+			"insurance_provider",
+		],
+		as_dict=True,
+	)
+
+	appt_fields = [
+		"name",
+		"appointment_date",
+		"appointment_time",
+		"doctor",
+		"consultation_type",
+		"queue_status",
+		"payment_status",
+		"amount_due",
+		"amount_paid",
+		"is_walk_in",
+	]
+	on_date = today()
+	recent = frappe.get_all(
+		"Appointment",
+		filters={"patient": patient, "appointment_date": ["<=", on_date]},
+		fields=appt_fields,
+		order_by="appointment_date desc, appointment_time desc",
+		limit_page_length=limit,
+	)
+	upcoming = frappe.get_all(
+		"Appointment",
+		filters={
+			"patient": patient,
+			"appointment_date": [">", on_date],
+			"queue_status": ["not in", ["Cancelled", "No-show"]],
+		},
+		fields=appt_fields,
+		order_by="appointment_date asc, appointment_time asc",
+		limit_page_length=limit,
+	)
+
+	outstanding = frappe.db.count(
+		"Appointment",
+		{
+			"patient": patient,
+			"payment_status": ["in", ["Unpaid", "Partial"]],
+			"queue_status": ["not in", ["Cancelled"]],
+		},
+	)
+
+	return {
+		"contact": contact,
+		"family": family_svc.list_family_members(patient),
+		"recent_appointments": recent,
+		"upcoming_appointments": upcoming,
+		"outstanding_payments": outstanding,
+	}

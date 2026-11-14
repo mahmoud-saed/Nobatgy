@@ -115,8 +115,8 @@ export function DoctorPage() {
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Consulting room"
-				title="Doctor board"
+				eyebrow="Today"
+				title="Dashboard"
 				subtitle="Call patients in, finish visits, and open the consultation workspace."
 				actions={
 					<>

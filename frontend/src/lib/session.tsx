@@ -83,10 +83,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 				void mutate()
 			},
 			canAccess: (area: NavArea) => {
-				if (!session) return area === 'home'
-				if (session.is_admin) return true
-				if (session.is_patient) return area === 'home' || area === 'my'
-				if (area === 'home') return true
+				if (!session) return false
+				if (session.is_admin) return area !== 'my' || !!session.is_patient
+				if (session.is_patient) return area === 'my'
+				if (area === 'home') return false
 				if (area === 'reception') return !!session.is_reception
 				if (area === 'doctor') return !!session.is_doctor
 				if (area === 'patients' || area === 'appointments') return !!(session.is_reception || session.is_doctor)

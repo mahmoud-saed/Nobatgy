@@ -155,8 +155,8 @@ export function ReceptionPage() {
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Front desk"
-				title="Reception board"
+				eyebrow="Today"
+				title="Dashboard"
 				subtitle={`${todayLabel} · ${data.length} appointments · drag cards between columns to update status`}
 				actions={
 					<>

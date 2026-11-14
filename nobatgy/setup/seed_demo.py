@@ -183,6 +183,8 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 			"last_name": "Farouk",
 			"mobile": "01099990001",
 			"email": patient_user,
+			"dob": "1990-05-12",
+			"history": "Seasonal allergic rhinitis; no chronic meds.",
 		},
 		{
 			"key": "waiting",
@@ -190,6 +192,8 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 			"last_name": "Said",
 			"mobile": "01099990002",
 			"email": None,
+			"dob": "1985-11-03",
+			"history": "Gestational diabetes history (resolved).",
 		},
 		{
 			"key": "inside",
@@ -197,6 +201,8 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 			"last_name": "Adel",
 			"mobile": "01099990003",
 			"email": None,
+			"dob": "1978-02-20",
+			"history": "Hypertension on amlodipine 5mg; occasional migraine.",
 		},
 		{
 			"key": "booked",
@@ -204,6 +210,8 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 			"last_name": "Youssef",
 			"mobile": "01099990004",
 			"email": None,
+			"dob": "1995-08-14",
+			"history": None,
 		},
 		{
 			"key": "done",
@@ -211,6 +219,8 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 			"last_name": "Nabil",
 			"mobile": "01099990005",
 			"email": None,
+			"dob": "2001-01-30",
+			"history": "Asthma — inhaler PRN.",
 		},
 	]
 	out: dict[str, str] = {}
@@ -220,32 +230,26 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 			existing = frappe.db.get_value("Patient", {"email": spec["email"]}, "name")
 		if not existing:
 			existing = frappe.db.get_value("Patient", {"mobile": spec["mobile"]}, "name")
+		payload = {
+			"first_name": spec["first_name"],
+			"last_name": spec["last_name"],
+			"mobile": spec["mobile"],
+			"email": spec["email"],
+			"clinic": clinic,
+			"sex": "Male" if spec["key"] in ("portal", "inside") else "Female",
+			"status": "Active",
+			"whatsapp_consent": 1,
+			"dob": spec.get("dob"),
+			"medical_history_summary": spec.get("history"),
+		}
 		if existing:
 			doc = frappe.get_doc("Patient", existing)
-			doc.first_name = spec["first_name"]
-			doc.last_name = spec["last_name"]
-			doc.mobile = spec["mobile"]
-			doc.email = spec["email"]
-			doc.clinic = clinic
-			doc.status = "Active"
-			doc.whatsapp_consent = 1
+			doc.update(payload)
 			doc.save(ignore_permissions=True)
 			out[spec["key"]] = doc.name
 			continue
 
-		doc = frappe.get_doc(
-			{
-				"doctype": "Patient",
-				"first_name": spec["first_name"],
-				"last_name": spec["last_name"],
-				"mobile": spec["mobile"],
-				"email": spec["email"],
-				"clinic": clinic,
-				"sex": "Male" if spec["key"] in ("portal", "inside") else "Female",
-				"status": "Active",
-				"whatsapp_consent": 1,
-			}
-		)
+		doc = frappe.get_doc({"doctype": "Patient", **payload})
 		doc.insert(ignore_permissions=True)
 		out[spec["key"]] = doc.name
 	return out
@@ -348,4 +352,77 @@ def _seed_today_board(clinic: str, doctor: str, ctype: str, patients: dict[str, 
 		)
 		note.insert(ignore_permissions=True)
 
+	existing_rx = frappe.db.get_value("Prescription", {"appointment": inside_appt["name"]}, "name")
+	if not existing_rx:
+		# Empty Draft is allowed for consultation shell get-or-create flows
+		rx = frappe.get_doc(
+			{
+				"doctype": "Prescription",
+				"patient": inside_appt["patient"],
+				"doctor": doctor,
+				"clinic": clinic,
+				"appointment": inside_appt["name"],
+				"prescription_date": today(),
+				"prescription_status": "Draft",
+				"notes": "Demo draft — add medicines from the board",
+			}
+		)
+		rx.insert(ignore_permissions=True)
+
+	_seed_demo_investigations(clinic, patients["inside"])
+	_seed_demo_family(patients)
+
 	return created
+
+
+def _seed_demo_investigations(clinic: str, patient: str) -> None:
+	"""A couple of files so Investigations / Timeline tabs aren't empty."""
+	specs = [
+		("CBC (demo)", "Laboratory", "Clinic"),
+		("Chest X-Ray (demo)", "Radiology", "Patient Upload"),
+	]
+	for title, category, source in specs:
+		if frappe.db.exists("Patient Investigation", {"patient": patient, "title": title}):
+			continue
+		frappe.get_doc(
+			{
+				"doctype": "Patient Investigation",
+				"title": title,
+				"category": category,
+				"patient": patient,
+				"clinic": clinic,
+				"source": source,
+				"uploaded_on": now_datetime(),
+				"uploaded_by": frappe.session.user,
+				"notes": "Seeded for doctor workspace manual test",
+				"attach": "/files/smoke-xray.txt" if category == "Radiology" else "/private/files/cbc_smoke.png",
+			}
+		).insert(ignore_permissions=True)
+
+
+def _seed_demo_family(patients: dict[str, str]) -> None:
+	"""Link inside patient with waiting patient as family (names-only overview)."""
+	from nobatgy.patient_services import family as family_svc
+
+	inside = patients.get("inside")
+	waiting = patients.get("waiting")
+	if not inside or not waiting:
+		return
+
+	family = frappe.db.get_value("Patient", inside, "family_account")
+	if not family:
+		try:
+			res = family_svc.create_family_for_patient(
+				inside,
+				family_title="Adel Family (demo)",
+				relationship="Self",
+			)
+			family = res.get("family")
+		except Exception:
+			family = frappe.db.get_value("Patient", inside, "family_account")
+
+	if family and waiting:
+		try:
+			family_svc.add_patient_to_family(family, waiting, relationship="Spouse")
+		except Exception:
+			pass

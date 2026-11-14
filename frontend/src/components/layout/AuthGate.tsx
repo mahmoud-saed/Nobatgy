@@ -17,8 +17,9 @@ export function AuthGate({ children }: AuthGateProps) {
 	}
 
 	if (!currentUser || currentUser === 'Guest') {
-		const redirect = encodeURIComponent('/frontend')
-		window.location.href = `/login?redirect-to=${redirect}`
+		const path = window.location.pathname + window.location.search
+		const redirectTo = path.startsWith('/frontend') ? path : `/frontend${path === '/' ? '' : path}`
+		window.location.href = `/login?redirect-to=${encodeURIComponent(redirectTo)}`
 		return (
 			<div className="flex min-h-screen items-center justify-center text-brand-deep/70">
 				Redirecting to login…

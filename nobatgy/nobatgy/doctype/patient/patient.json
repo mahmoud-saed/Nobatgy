@@ -12,7 +12,6 @@
   "column_break_1",
   "sex",
   "dob",
-  "national_id",
   "status",
   "section_demographics",
   "blood_group",
@@ -91,12 +90,6 @@
    "fieldname": "dob",
    "fieldtype": "Date",
    "label": "Date of Birth"
-  },
-  {
-   "fieldname": "national_id",
-   "fieldtype": "Data",
-   "label": "National ID",
-   "in_standard_filter": 1
   },
   {
    "fieldname": "status",
@@ -355,5 +348,5 @@
  "autoname": "naming_series:",
  "naming_rule": "By \"Naming Series\" field",
  "title_field": "patient_name",
- "search_fields": "patient_name,mobile,mobile_normalized,national_id"
+ "search_fields": "patient_name,mobile,mobile_normalized"
 }

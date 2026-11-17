@@ -38,10 +38,14 @@ export type DoctorQueueRow = {
 	patient: string
 	patient_name?: string
 	patient_mobile?: string
+	patient_dob?: string | null
+	patient_sex?: string | null
 	queue_number?: number
 	appointment_time?: string
 	consultation_type?: string
 	consultation_price?: number
+	payment_status?: string
+	amount_due?: number
 	doctor?: string
 	clinic?: string
 	completed_time?: string
@@ -141,7 +145,6 @@ export type PatientSearchHit = {
 	patient_name?: string
 	mobile?: string
 	mobile_normalized?: string
-	national_id?: string
 	dob?: string
 	sex?: string
 	clinic?: string
@@ -162,7 +165,6 @@ export type PatientReceptionContact = {
 	email?: string
 	sex?: string
 	dob?: string
-	national_id?: string
 	status?: string
 	clinic?: string
 	whatsapp_consent?: number | boolean

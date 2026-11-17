@@ -17,7 +17,6 @@ type PatientCard = {
 	insurance_provider?: string
 	family_account?: string
 	whatsapp_consent?: number
-	national_id?: string
 	modified?: string
 }
 
@@ -80,7 +79,6 @@ export function PatientsPage() {
 			'insurance_provider',
 			'family_account',
 			'whatsapp_consent',
-			'national_id',
 			'modified',
 		],
 		orderBy: { field: 'modified', order: 'desc' },
@@ -113,7 +111,6 @@ export function PatientsPage() {
 					name: h.name,
 					patient_name: h.patient_name || full?.patient_name,
 					mobile: h.mobile || full?.mobile,
-					national_id: h.national_id || full?.national_id,
 					sex: h.sex || full?.sex,
 					dob: h.dob || full?.dob,
 					status: full?.status || 'Active',
@@ -152,14 +149,14 @@ export function PatientsPage() {
 		setCreating(true)
 		setCreateError(null)
 		try {
-			const dup = unwrapMessage<{ matches?: { exact?: unknown[]; national_id?: unknown[]; mobile?: unknown[] } }>(
+			const dup = unwrapMessage<{ matches?: { exact?: unknown[]; mobile?: unknown[] } }>(
 				await checkDuplicates({
 					mobile,
 					patient_name: firstName,
 				})
 			)
 			const matches = dup?.matches || {}
-			const hitCount = (matches.exact?.length || 0) + (matches.national_id?.length || 0) + (matches.mobile?.length || 0)
+			const hitCount = (matches.exact?.length || 0) + (matches.mobile?.length || 0)
 			if (hitCount > 0) {
 				setCreateError('Possible duplicate found — search existing patients first or confirm the mobile is unique.')
 				setCreating(false)
@@ -194,7 +191,7 @@ export function PatientsPage() {
 			<PageHeader
 				eyebrow="Registry"
 				title="Patients"
-				subtitle={`${counts.active} active · search by name, phone, or national ID`}
+				subtitle={`${counts.active} active · search by name or phone`}
 				actions={
 					<button type="button" className="nb-btn-primary" onClick={() => setOpenCreate(true)}>
 						+ New patient
@@ -205,7 +202,7 @@ export function PatientsPage() {
 			<div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 				<input
 					className="nb-input max-w-xl"
-					placeholder="Search name / phone / NID…"
+					placeholder="Search name / phone…"
 					value={query}
 					onChange={(e) => {
 						setSearchError(null)
@@ -295,7 +292,6 @@ export function PatientsPage() {
 								{p.clinic ? <span className="nb-chip rounded-full bg-brand/10 text-brand">{p.clinic}</span> : null}
 								{p.family_account ? <span className="nb-chip rounded-full bg-brand-deep/10 text-brand-deep">Family</span> : null}
 								{p.whatsapp_consent ? <span className="nb-chip rounded-full bg-accent/10 text-accent">WhatsApp</span> : null}
-								{p.national_id ? <span className="nb-chip rounded-full bg-surface-muted text-ink/55">NID</span> : null}
 							</div>
 
 							<div className="mt-4 grid grid-cols-2 gap-2">

@@ -16,7 +16,6 @@ type PatientDoc = {
 	email?: string
 	sex?: string
 	dob?: string
-	national_id?: string
 	clinic?: string
 	status?: string
 	whatsapp_consent?: number
@@ -183,8 +182,6 @@ export function PatientDetailPage() {
 							</dd>
 						</div>
 						<div>
-							<dt className="nb-label">National ID</dt>
-							<dd>{data.national_id || '—'}</dd>
 						</div>
 						<div>
 							<dt className="nb-label">Email</dt>

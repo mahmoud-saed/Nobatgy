@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { IconDoorOpen, IconUserPlus } from '@/components/ui/Icons'
 import { ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { BookAppointmentModal } from '@/features/reception/BookAppointmentModal'
 import { EditAppointmentModal } from '@/features/reception/EditAppointmentModal'
@@ -176,9 +177,11 @@ export function ReceptionPage() {
 							Refresh
 						</button>
 						<button type="button" className="nb-btn-accent" onClick={() => setModal('walkin')}>
+							<IconDoorOpen size={16} />
 							Walk-in
 						</button>
 						<button type="button" className="nb-btn-primary" onClick={() => setModal('book')}>
+							<IconUserPlus size={16} />
 							Check in / Book
 						</button>
 					</>

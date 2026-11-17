@@ -326,6 +326,8 @@ def get_doctor_board() -> dict:
 			"patient_mobile",
 			"consultation_type",
 			"consultation_price",
+			"payment_status",
+			"amount_due",
 			"queue_number",
 			"appointment_time",
 			"doctor",
@@ -333,6 +335,16 @@ def get_doctor_board() -> dict:
 		],
 		limit_page_length=1,
 	)
+	# Enrich current with patient demographics for the board card
+	if current:
+		demo = frappe.db.get_value(
+			"Patient",
+			current[0].patient,
+			["dob", "sex"],
+			as_dict=True,
+		) or {}
+		current[0]["patient_dob"] = demo.get("dob")
+		current[0]["patient_sex"] = demo.get("sex")
 
 	waiting = frappe.get_all(
 		"Appointment",

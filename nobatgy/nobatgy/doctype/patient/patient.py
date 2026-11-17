@@ -12,8 +12,6 @@ from nobatgy.utils.phone import normalize_egyptian_mobile
 class Patient(Document):
 	def validate(self):
 		self.set_patient_name()
-		if self.national_id:
-			self.national_id = str(self.national_id).strip()
 		self.sync_phones()
 		self.mobile_normalized = normalize_egyptian_mobile(self.mobile) or ""
 		validate_no_duplicate_patient(self)

@@ -41,14 +41,13 @@ def search_patients(query: str | None = None, limit: int = 20) -> list[dict]:
 		["patient_name", "like", f"%{query}%"],
 		["mobile", "like", f"%{query}%"],
 		["name", "like", f"%{query}%"],
-		["national_id", "like", f"%{query}%"],
 	]
 	if normalized:
 		filters_or.append(["mobile_normalized", "=", normalized])
 
 	seen: set[str] = set()
 	results: list[dict] = []
-	fields = ["name", "patient_name", "mobile", "mobile_normalized", "national_id", "dob", "sex"]
+	fields = ["name", "patient_name", "mobile", "mobile_normalized", "dob", "sex"]
 
 	def _add(rows):
 		for row in rows:
@@ -111,7 +110,6 @@ def search_patients(query: str | None = None, limit: int = 20) -> list[dict]:
 def check_duplicates(
 	patient_name: str | None = None,
 	mobile: str | None = None,
-	national_id: str | None = None,
 	exclude: str | None = None,
 	family_account: str | None = None,
 ) -> dict[str, Any]:
@@ -119,7 +117,6 @@ def check_duplicates(
 	return duplicates_payload(
 		patient_name=patient_name,
 		mobile=mobile,
-		national_id=national_id,
 		exclude=exclude or None,
 		family_account=family_account or None,
 	)
@@ -147,12 +144,8 @@ def create_patient_if_needed(payload: dict | str) -> str:
 	dupes = duplicates_payload(
 		patient_name=full_name,
 		mobile=mobile,
-		national_id=payload.get("national_id"),
 	)
 	exact = (dupes.get("matches") or {}).get("exact") or []
-	by_nid = (dupes.get("matches") or {}).get("national_id") or []
-	if by_nid:
-		return by_nid[0]["name"]
 	if exact:
 		return exact[0]["name"]
 
@@ -165,7 +158,6 @@ def create_patient_if_needed(payload: dict | str) -> str:
 			"mobile": mobile,
 			"sex": payload.get("sex"),
 			"dob": payload.get("dob"),
-			"national_id": payload.get("national_id"),
 			"clinic": payload.get("clinic"),
 			"email": payload.get("email"),
 			"whatsapp_consent": payload.get("whatsapp_consent", 1),
@@ -193,7 +185,6 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 			"email",
 			"sex",
 			"dob",
-			"national_id",
 			"status",
 			"clinic",
 			"whatsapp_consent",

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { errMessage, unwrapMessage, useFrappeCreateDoc, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 import { todayISO } from '@/lib/format'
@@ -8,13 +9,11 @@ type DuplicateMatch = {
 	name: string
 	patient_name?: string
 	mobile?: string
-	national_id?: string
 }
 
 type DuplicatePayload = {
 	blocking?: boolean
 	matches?: {
-		national_id?: DuplicateMatch[]
 		exact?: DuplicateMatch[]
 		mobile?: DuplicateMatch[]
 	}
@@ -39,7 +38,7 @@ function flattenDuplicates(payload: DuplicatePayload | null | undefined): Duplic
 	if (!payload?.matches) return []
 	const seen = new Set<string>()
 	const out: DuplicateMatch[] = []
-	for (const group of [payload.matches.national_id, payload.matches.exact, payload.matches.mobile]) {
+	for (const group of [payload.matches.exact, payload.matches.mobile]) {
 		for (const row of group || []) {
 			if (!row?.name || seen.has(row.name)) continue
 			seen.add(row.name)
@@ -50,6 +49,7 @@ function flattenDuplicates(payload: DuplicatePayload | null | undefined): Duplic
 }
 
 export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCreated }: Props) {
+	const { confirm, dialog: confirmDialog } = useConfirmDialog()
 	const [query, setQuery] = useState('')
 	const [patient, setPatient] = useState<PatientSearchHit | null>(null)
 	const [doctor, setDoctor] = useState('')
@@ -142,7 +142,6 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 			name: hit.name,
 			patient_name: hit.patient_name,
 			mobile: hit.mobile,
-			national_id: 'national_id' in hit ? hit.national_id : undefined,
 		})
 		setQuery('')
 		setHits([])
@@ -203,11 +202,24 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 			.slice(0, 3)
 			.map((c) => `${c.patient_name || c.name} @ ${String(c.appointment_time || '').slice(0, 5)}`)
 			.join(', ')
-		const ok = window.confirm(
-			`This slot overlaps ${conflicts.length} existing appointment${conflicts.length > 1 ? 's' : ''}:\n${labels}${
-				conflicts.length > 3 ? '…' : ''
-			}\n\nBook anyway?`
-		)
+		const ok = await confirm({
+			title: 'Schedule conflict',
+			message: (
+				<div className="space-y-2">
+					<p>
+						This slot overlaps {conflicts.length} existing appointment{conflicts.length > 1 ? 's' : ''}:
+					</p>
+					<p className="rounded-lg bg-surface-muted px-3 py-2 text-brand-deep">
+						{labels}
+						{conflicts.length > 3 ? '…' : ''}
+					</p>
+					<p>Book anyway?</p>
+				</div>
+			),
+			confirmLabel: 'Book anyway',
+			cancelLabel: 'Pick another time',
+			tone: 'accent',
+		})
 		if (!ok) throw new Error('Booking cancelled — schedule conflict')
 	}
 
@@ -252,6 +264,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 	}
 
 	return (
+		<>
 		<Modal open={open} onClose={onClose} title={title} wide>
 			<div className="space-y-4">
 				{error ? <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{error}</p> : null}
@@ -273,7 +286,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 						<>
 							<input
 								className="nb-input"
-								placeholder="Search name / phone / NID"
+								placeholder="Search name / phone"
 								value={query}
 								onChange={(e) => setQuery(e.target.value)}
 							/>
@@ -287,10 +300,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 												onClick={() => selectPatient(hit)}
 											>
 												<span className="font-medium">{hit.patient_name || hit.name}</span>
-												<span className="text-xs text-ink/55">
-													{hit.mobile}
-													{hit.national_id ? ` · ${hit.national_id}` : ''}
-												</span>
+												<span className="text-xs text-ink/55">{hit.mobile}</span>
 											</button>
 										</li>
 									))}
@@ -438,5 +448,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 				</div>
 			</div>
 		</Modal>
+			{confirmDialog}
+		</>
 	)
 }

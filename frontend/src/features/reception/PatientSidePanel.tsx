@@ -97,10 +97,6 @@ export function PatientSidePanel({
 									</span>
 								</div>
 								<div className="flex justify-between gap-3">
-									<span className="text-ink/45">National ID</span>
-									<span>{contact.national_id || '—'}</span>
-								</div>
-								<div className="flex justify-between gap-3">
 									<span className="text-ink/45">Clinic</span>
 									<span>{contact.clinic || '—'}</span>
 								</div>

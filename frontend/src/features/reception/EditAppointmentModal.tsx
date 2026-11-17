@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { errMessage, unwrapMessage, useFrappeGetDoc, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 
@@ -30,6 +31,7 @@ type Props = {
 }
 
 export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: Props) {
+	const { confirm, dialog: confirmDialog } = useConfirmDialog()
 	const [doctor, setDoctor] = useState('')
 	const [date, setDate] = useState('')
 	const [time, setTime] = useState('09:00:00')
@@ -88,7 +90,13 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 				consultationType !== (baseline.consultation_type || '')
 
 			if (scheduleChanged) {
-				const ok = window.confirm('Doctor, date, or time will change. Save this reschedule?')
+				const ok = await confirm({
+					title: 'Confirm reschedule',
+					message: 'Doctor, date, or time will change. Save this reschedule?',
+					confirmLabel: 'Save reschedule',
+					cancelLabel: 'Keep editing',
+					tone: 'brand',
+				})
 				if (!ok) return
 			}
 
@@ -111,9 +119,21 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 					.slice(0, 3)
 					.map((c) => `${c.patient_name || c.name} @ ${String(c.appointment_time || '').slice(0, 5)}`)
 					.join(', ')
-				const proceed = window.confirm(
-					`This overlaps ${res.conflicts.length} appointment${res.conflicts.length > 1 ? 's' : ''}:\n${labels}\n\nSave anyway?`
-				)
+				const proceed = await confirm({
+					title: 'Schedule conflict',
+					message: (
+						<div className="space-y-2">
+							<p>
+								This overlaps {res.conflicts.length} appointment{res.conflicts.length > 1 ? 's' : ''}:
+							</p>
+							<p className="rounded-lg bg-surface-muted px-3 py-2 text-brand-deep">{labels}</p>
+							<p>Save anyway?</p>
+						</div>
+					),
+					confirmLabel: 'Save anyway',
+					cancelLabel: 'Keep editing',
+					tone: 'accent',
+				})
 				if (!proceed) return
 				res = unwrapMessage(await updateAppointment({ ...payload, force: 1 }))
 				if (res && res.saved === false) {
@@ -132,6 +152,7 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 	}
 
 	return (
+		<>
 		<Modal open={open} onClose={onClose} title="Edit appointment" wide>
 			{isLoading ? <p className="text-sm text-ink/55">Loading…</p> : null}
 			{loadError ? <p className="text-sm text-accent">{errMessage(loadError)}</p> : null}
@@ -211,5 +232,7 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 				</div>
 			) : null}
 		</Modal>
+			{confirmDialog}
+		</>
 	)
 }

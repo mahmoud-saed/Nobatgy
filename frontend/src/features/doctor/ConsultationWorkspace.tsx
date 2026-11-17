@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { SoftBadge } from '@/components/ui/Badge'
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ErrorBlock, LoadingBlock } from '@/components/ui/PageHeader'
 import { ClinicalNotePage, PrescriptionPage, TimelinePage } from '@/features/clinical'
 import { InvestigationsPanel } from '@/features/doctor/InvestigationsPanel'
@@ -47,6 +48,7 @@ export function ConsultationWorkspace() {
 	const [noteId, setNoteId] = useState<string | null>(null)
 	const [rxId, setRxId] = useState<string | null>(null)
 	const [ensuring, setEnsuring] = useState<'note' | 'rx' | null>(null)
+	const { confirm, dialog: confirmDialog } = useConfirmDialog()
 
 	const { data: raw, isLoading, error: loadError, mutate } = useFrappeGetCall<
 		ConsultationContext | { message: ConsultationContext }
@@ -129,7 +131,17 @@ export function ConsultationWorkspace() {
 
 	async function onSendBack() {
 		if (!appointmentId) return
-		const ok = window.confirm(`Send ${patientName} back to waiting?`)
+		const ok = await confirm({
+			title: 'Send back to waiting',
+			message: (
+				<p>
+					Send <span className="font-semibold text-brand-deep">{patientName}</span> back to the waiting queue?
+				</p>
+			),
+			confirmLabel: 'Send back',
+			cancelLabel: 'Keep inside',
+			tone: 'brand',
+		})
 		if (!ok) return
 		setBusy(true)
 		setError(null)
@@ -149,14 +161,30 @@ export function ConsultationWorkspace() {
 		setError(null)
 		try {
 			const status = unwrapMessage<VisitCompletionStatus>(await getCompletion({ appointment: appointmentId }))
-			let message = `Finish visit for ${patientName}?`
-			if (status?.has_drafts) {
-				const parts: string[] = []
-				if (status.draft_notes?.length) parts.push(`${status.draft_notes.length} draft note(s)`)
-				if (status.draft_prescriptions?.length) parts.push(`${status.draft_prescriptions.length} draft prescription(s)`)
-				message = `Still open: ${parts.join(' and ')}. Finish visit for ${patientName} anyway?`
-			}
-			if (!window.confirm(message)) return
+			setBusy(false)
+			const draftBits: string[] = []
+			if (status?.draft_notes?.length) draftBits.push(`${status.draft_notes.length} draft note(s)`)
+			if (status?.draft_prescriptions?.length) draftBits.push(`${status.draft_prescriptions.length} draft prescription(s)`)
+			const ok = await confirm({
+				title: 'Finish visit',
+				message: draftBits.length ? (
+					<div className="space-y-2">
+						<p>
+							Still open for <span className="font-semibold text-brand-deep">{patientName}</span>: {draftBits.join(' and ')}.
+						</p>
+						<p>Finish the visit anyway? Drafts will stay as drafts.</p>
+					</div>
+				) : (
+					<p>
+						Mark the visit for <span className="font-semibold text-brand-deep">{patientName}</span> as done?
+					</p>
+				),
+				confirmLabel: 'Finish visit',
+				cancelLabel: 'Not yet',
+				tone: 'accent',
+			})
+			if (!ok) return
+			setBusy(true)
 			await finishCurrent({ appointment: appointmentId })
 			navigate('/doctor')
 		} catch (e) {
@@ -168,6 +196,7 @@ export function ConsultationWorkspace() {
 
 	return (
 		<div>
+			{confirmDialog}
 			{/* Persistent header */}
 			<section className="nb-panel mb-4 p-4 sm:p-5">
 				<div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">

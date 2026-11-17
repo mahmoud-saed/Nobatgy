@@ -7,7 +7,7 @@ export default {
 				ink: '#212529',
 				paper: '#ffffff',
 				brand: {
-					DEFAULT: '#264653',
+					DEFAULT: '#001427',
 					deep: '#2f4858',
 					muted: '#3d5a63',
 				},
@@ -22,7 +22,7 @@ export default {
 					muted: '#eef2f3',
 				},
 				queue: {
-					booked: '#264653',
+					booked: '#001427',
 					waiting: '#e36414',
 					inside: '#2f4858',
 					done: '#2a9d8e',
@@ -34,7 +34,7 @@ export default {
 				display: ['Roboto', 'ui-sans-serif', 'sans-serif'],
 			},
 			boxShadow: {
-				soft: '0 1px 2px rgb(33 37 41 / 4%), 0 10px 28px rgb(38 70 83 / 8%)',
+				soft: '0 1px 2px rgb(33 37 41 / 4%), 0 10px 28px rgb(0 20 39 / 8%)',
 			},
 			borderRadius: {
 				panel: '14px',

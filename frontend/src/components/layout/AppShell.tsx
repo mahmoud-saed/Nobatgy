@@ -1,9 +1,37 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentType } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import {
+	IconBuilding,
+	IconCalendar,
+	IconClipboard,
+	IconLayoutDashboard,
+	IconLogOut,
+	IconMenu,
+	IconMessage,
+	IconStethoscope,
+	IconUsers,
+} from '@/components/ui/Icons'
 import { useFrappeAuth } from '@/lib/frappe'
 import { useSession, type NavArea } from '@/lib/session'
 
-type NavItem = { to: string; label: string; area: NavArea; end?: boolean }
+type NavItem = {
+	to: string
+	label: string
+	area: NavArea
+	end?: boolean
+	icon: ComponentType<{ size?: number; className?: string }>
+}
+
+function iconFor(label: string, area: NavArea): NavItem['icon'] {
+	if (label === 'Dashboard') return IconLayoutDashboard
+	if (label === 'Consulting') return IconStethoscope
+	if (label === 'Front desk') return IconBuilding
+	if (area === 'patients') return IconUsers
+	if (area === 'appointments') return IconCalendar
+	if (area === 'messaging') return IconMessage
+	if (area === 'my') return IconClipboard
+	return IconLayoutDashboard
+}
 
 function buildNavItems(args: {
 	canAccess: (area: NavArea) => boolean
@@ -15,15 +43,21 @@ function buildNavItems(args: {
 	const items: NavItem[] = []
 
 	if (canAccess('my')) {
-		items.push({ to: '/my', label: 'My visits', area: 'my' })
+		items.push({ to: '/my', label: 'My visits', area: 'my', icon: iconFor('My visits', 'my') })
 	}
 
 	const doctorOk = canAccess('doctor')
 	const receptionOk = canAccess('reception')
 	if (doctorOk && !receptionOk) {
-		items.push({ to: '/doctor', label: 'Dashboard', area: 'doctor', end: true })
+		items.push({ to: '/doctor', label: 'Dashboard', area: 'doctor', end: true, icon: iconFor('Dashboard', 'doctor') })
 	} else if (receptionOk && !doctorOk) {
-		items.push({ to: '/reception', label: 'Dashboard', area: 'reception', end: true })
+		items.push({
+			to: '/reception',
+			label: 'Dashboard',
+			area: 'reception',
+			end: true,
+			icon: iconFor('Dashboard', 'reception'),
+		})
 	} else if (doctorOk && receptionOk) {
 		const preferred =
 			home === '/doctor' || home === '/reception'
@@ -36,34 +70,47 @@ function buildNavItems(args: {
 			label: 'Dashboard',
 			area: preferred === '/doctor' ? 'doctor' : 'reception',
 			end: true,
+			icon: iconFor('Dashboard', preferred === '/doctor' ? 'doctor' : 'reception'),
 		})
 		const other = preferred === '/doctor' ? '/reception' : '/doctor'
+		const otherLabel = other === '/doctor' ? 'Consulting' : 'Front desk'
 		items.push({
 			to: other,
-			label: other === '/doctor' ? 'Consulting' : 'Front desk',
+			label: otherLabel,
 			area: other === '/doctor' ? 'doctor' : 'reception',
+			icon: iconFor(otherLabel, other === '/doctor' ? 'doctor' : 'reception'),
 		})
 	}
 
-	if (canAccess('patients')) items.push({ to: '/patients', label: 'Patients', area: 'patients' })
-	if (canAccess('appointments')) items.push({ to: '/appointments', label: 'Appointments', area: 'appointments' })
-	if (canAccess('messaging')) items.push({ to: '/messaging', label: 'WhatsApp', area: 'messaging' })
+	if (canAccess('patients'))
+		items.push({ to: '/patients', label: 'Patients', area: 'patients', icon: iconFor('Patients', 'patients') })
+	if (canAccess('appointments'))
+		items.push({
+			to: '/appointments',
+			label: 'Appointments',
+			area: 'appointments',
+			icon: iconFor('Appointments', 'appointments'),
+		})
+	if (canAccess('messaging'))
+		items.push({ to: '/messaging', label: 'WhatsApp', area: 'messaging', icon: iconFor('WhatsApp', 'messaging') })
 
 	return items
 }
 
 function NavItemLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+	const Icon = item.icon
 	return (
 		<NavLink
 			to={item.to}
 			end={item.end}
 			onClick={onNavigate}
 			className={({ isActive }) =>
-				`flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+				`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition ${
 					isActive ? 'bg-brand text-white' : 'text-brand-deep/85 hover:bg-surface-muted hover:text-brand'
 				}`
 			}
 		>
+			<Icon size={18} className="shrink-0 opacity-90" />
 			{item.label}
 		</NavLink>
 	)
@@ -106,6 +153,7 @@ function SidebarBody({
 					{currentUser}
 				</p>
 				<button type="button" className="nb-btn-ghost w-full" onClick={onLogout}>
+					<IconLogOut size={16} />
 					Logout
 				</button>
 			</div>
@@ -134,13 +182,13 @@ export function AppShell() {
 
 	function doLogout() {
 		void logout().then(() => {
-			window.location.href = '/login?redirect-to=/frontend'
+			const home = window.location.port === '8080' ? '/doctor' : '/frontend'
+			window.location.href = `/login?redirect-to=${encodeURIComponent(home)}`
 		})
 	}
 
 	return (
 		<div className="flex min-h-screen bg-surface text-ink">
-			{/* Desktop / web: fixed left sidebar */}
 			<aside className="sticky top-0 z-30 hidden h-screen w-60 shrink-0 border-r border-surface-line bg-paper md:block">
 				<SidebarBody
 					items={items}
@@ -152,7 +200,6 @@ export function AppShell() {
 			</aside>
 
 			<div className="flex min-w-0 flex-1 flex-col">
-				{/* Mobile only top bar */}
 				<header className="sticky top-0 z-40 flex items-center gap-3 border-b border-surface-line bg-paper px-4 py-3 md:hidden">
 					<button
 						type="button"
@@ -160,7 +207,7 @@ export function AppShell() {
 						aria-label="Open menu"
 						onClick={() => setMobileOpen(true)}
 					>
-						Menu
+						<IconMenu size={18} />
 					</button>
 					<NavLink to={brandHome} className="min-w-0 flex-1">
 						<span className="text-lg font-bold tracking-tight text-brand">Nobatgy</span>

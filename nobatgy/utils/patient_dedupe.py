@@ -4,7 +4,6 @@
 """Patient duplicate detection (FR-04).
 
 Rules:
-- National ID is unique when provided (hard block).
 - Same mobile + same full name is treated as a duplicate (hard block).
 - Phone numbers (primary + additional) are unique across Active patients by default.
 - Clinic Settings.allow_shared_mobile may allow the same number for different names
@@ -19,10 +18,6 @@ import frappe
 from frappe import _
 
 from nobatgy.utils.phone import normalize_egyptian_mobile
-
-
-def normalize_national_id(value: str | None) -> str:
-	return "".join(ch for ch in str(value or "") if ch.isalnum()).upper()
 
 
 def normalize_person_name(value: str | None) -> str:
@@ -40,38 +35,14 @@ def find_potential_duplicates(
 	patient_name: str | None,
 	mobile: str | None = None,
 	mobile_normalized: str | None = None,
-	national_id: str | None = None,
 	exclude: str | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
 	"""Return candidate matches grouped by match kind."""
-	nid = normalize_national_id(national_id)
 	mobile_key = (mobile_normalized or "").strip() or normalize_egyptian_mobile(mobile) or ""
 	name_key = normalize_person_name(patient_name)
 
-	by_national_id: list[dict[str, Any]] = []
 	by_exact: list[dict[str, Any]] = []
 	by_mobile: list[dict[str, Any]] = []
-
-	if nid:
-		params: list[Any] = [nid]
-		exclude_sql = ""
-		if exclude:
-			exclude_sql = " and name != %s"
-			params.append(exclude)
-		by_national_id = frappe.db.sql(
-			f"""
-			select name, patient_name, mobile, mobile_normalized, national_id, family_account
-			from `tabPatient`
-			where status = 'Active'
-			  and national_id is not null
-			  and national_id != ''
-			  and upper(replace(replace(replace(national_id, '-', ''), ' ', ''), '_', '')) = %s
-			  {exclude_sql}
-			limit 20
-			""",
-			params,
-			as_dict=True,
-		)
 
 	if mobile_key:
 		for row in _patients_matching_mobile(mobile_key, exclude=exclude):
@@ -81,7 +52,6 @@ def find_potential_duplicates(
 				by_mobile.append(row)
 
 	return {
-		"national_id": by_national_id,
 		"exact": by_exact,
 		"mobile": by_mobile,
 	}
@@ -89,7 +59,7 @@ def find_potential_duplicates(
 
 def _patients_matching_mobile(mobile_key: str, *, exclude: str | None = None) -> list[dict[str, Any]]:
 	"""Match primary Patient.mobile_normalized and any Patient Phone row."""
-	fields = ["name", "patient_name", "mobile", "mobile_normalized", "national_id", "family_account"]
+	fields = ["name", "patient_name", "mobile", "mobile_normalized", "family_account"]
 	found: dict[str, dict[str, Any]] = {}
 
 	for row in frappe.get_all(
@@ -130,12 +100,7 @@ def validate_no_duplicate_patient(doc) -> None:
 
 	exclude = None if doc.is_new() else doc.name
 	phone_keys = _doc_phone_keys(doc)
-	matches = {
-		"national_id": find_potential_duplicates(
-			patient_name=doc.patient_name,
-			national_id=doc.national_id,
-			exclude=exclude,
-		)["national_id"],
+	matches: dict[str, list[dict[str, Any]]] = {
 		"exact": [],
 		"mobile": [],
 	}
@@ -155,15 +120,6 @@ def validate_no_duplicate_patient(doc) -> None:
 			if row.name not in seen_mobile and row.name not in seen_exact:
 				seen_mobile.add(row.name)
 				matches["mobile"].append(row)
-
-	if matches["national_id"]:
-		frappe.throw(
-			_("National ID already used by patient {0} ({1})").format(
-				matches["national_id"][0].name,
-				matches["national_id"][0].patient_name,
-			),
-			title=_("Duplicate Patient"),
-		)
 
 	if matches["exact"]:
 		frappe.throw(
@@ -244,7 +200,6 @@ def duplicates_payload(
 	*,
 	patient_name: str | None = None,
 	mobile: str | None = None,
-	national_id: str | None = None,
 	exclude: str | None = None,
 	family_account: str | None = None,
 ) -> dict[str, Any]:
@@ -252,11 +207,10 @@ def duplicates_payload(
 	matches = find_potential_duplicates(
 		patient_name=patient_name,
 		mobile=mobile,
-		national_id=national_id,
 		exclude=exclude,
 	)
 	allow_shared = shared_mobile_allowed()
-	blocking = bool(matches["national_id"] or matches["exact"])
+	blocking = bool(matches["exact"])
 	if matches["mobile"]:
 		proxy = frappe._dict(family_account=family_account, name=exclude)
 		if _blocked_shared_mobile_matches(proxy, matches["mobile"]):

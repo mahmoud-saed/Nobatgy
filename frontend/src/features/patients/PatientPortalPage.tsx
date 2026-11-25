@@ -55,8 +55,11 @@ export function PatientPortalPage() {
 					<article key={row.name} className="nb-panel px-4 py-4">
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 							<div>
-								<p className="text-sm text-ink/55">{row.appointment_time || '—'} · #{row.queue_number || '—'}</p>
-								<h2 className="mt-1 text-xl font-medium">Dr. {row.doctor_name || row.doctor || '—'}</h2>
+								<p className="tabular text-sm text-ink/55">
+									{row.appointment_time || '—'}
+									{row.queue_number ? ` · #${row.queue_number}` : ''}
+								</p>
+								<h2 className="mt-1 text-xl font-semibold text-brand">Dr. {row.doctor_name || row.doctor || '—'}</h2>
 								<p className="text-sm text-ink/60">{row.consultation_type || 'Consultation'}</p>
 								<div className="mt-2 flex flex-wrap gap-2">
 									<QueueBadge status={row.queue_status} />

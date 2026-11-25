@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Alert, SuccessBlock } from '@/components/ui/Alert'
 import { SoftBadge } from '@/components/ui/Badge'
 import { ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { Modal } from '@/components/ui/Modal'
@@ -129,10 +130,7 @@ export function ClinicalNotePage({
 		<div>
 			{embedded ? (
 				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-					<div className="flex flex-wrap items-center gap-2">
-						<SoftBadge>{data.note_status || 'Draft'}</SoftBadge>
-						<span className="text-sm text-ink/55">{data.name}</span>
-					</div>
+					<SoftBadge>{data.note_status || 'Draft'}</SoftBadge>
 					<div className="flex flex-wrap gap-2">{actions}</div>
 				</div>
 			) : (
@@ -147,22 +145,30 @@ export function ClinicalNotePage({
 						<SoftBadge>{data.note_status || 'Draft'}</SoftBadge>
 						{data.appointment ? (
 							<Link className="text-sm font-semibold text-brand underline-offset-2 hover:underline" to={`/appointments/${data.appointment}`}>
-								Appointment {data.appointment}
+								Open appointment
 							</Link>
 						) : null}
 					</div>
 				</>
 			)}
-			{msg ? <p className="mb-3 text-sm text-brand">{msg}</p> : null}
-			{err ? <div className="mb-3"><ErrorBlock message={err} /></div> : null}
+			{msg ? (
+				<div className="mb-3">
+					<SuccessBlock message={msg} />
+				</div>
+			) : null}
+			{err ? (
+				<div className="mb-3">
+					<Alert tone="error">{err}</Alert>
+				</div>
+			) : null}
 
 			<div className="grid gap-4 lg:grid-cols-[1fr_240px]">
-				<section className="space-y-3">
+				<section className="nb-panel space-y-4 p-4 sm:p-5">
 					{FIELDS.map((f) => (
-						<label key={f.key} className="nb-panel block p-4">
+						<label key={f.key} className="block">
 							<span className="nb-label">{f.label}</span>
 							<textarea
-								className="nb-input mt-2 min-h-[88px]"
+								className="nb-input mt-2"
 								rows={f.rows || 3}
 								value={String(draft[f.key] || '')}
 								disabled={approved}
@@ -170,18 +176,18 @@ export function ClinicalNotePage({
 							/>
 						</label>
 					))}
-					<label className="nb-panel block p-4">
+					<label className="block max-w-xs">
 						<span className="nb-label">Follow-up date</span>
 						<input
 							type="date"
-							className="nb-input mt-2 max-w-xs"
+							className="nb-input mt-2"
 							value={String(draft.follow_up_date || '')}
 							disabled={approved}
 							onChange={(e) => setDraft({ ...draft, follow_up_date: e.target.value })}
 						/>
 					</label>
 					{data.handwriting_image ? (
-						<div className="nb-panel p-4">
+						<div>
 							<p className="nb-label mb-2">Saved handwriting</p>
 							<img src={data.handwriting_image} alt="Handwriting" className="max-h-64 rounded-lg border border-surface-line" />
 						</div>
@@ -195,7 +201,7 @@ export function ClinicalNotePage({
 							<li key={t.name}>
 								<button
 									type="button"
-									className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface-muted disabled:opacity-50"
+									className="w-full rounded-lg px-2 py-1.5 text-left text-sm transition duration-300 ease-out hover:bg-surface-muted disabled:opacity-50"
 									disabled={approved}
 									onClick={() => applyTemplate(t)}
 								>

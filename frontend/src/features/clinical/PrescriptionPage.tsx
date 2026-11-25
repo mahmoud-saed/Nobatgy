@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Alert, SuccessBlock } from '@/components/ui/Alert'
 import { SoftBadge } from '@/components/ui/Badge'
 import { ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { ShareModal } from '@/features/messaging/ShareModal'
@@ -150,16 +151,13 @@ export function PrescriptionPage({
 		<div>
 			{embedded ? (
 				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-					<div className="flex flex-wrap items-center gap-2">
-						<SoftBadge>{data.prescription_status || 'Draft'}</SoftBadge>
-						<span className="text-sm text-ink/55">{data.name}</span>
-					</div>
+					<SoftBadge>{data.prescription_status || 'Draft'}</SoftBadge>
 					<div className="flex flex-wrap gap-2">{actions}</div>
 				</div>
 			) : (
 				<>
 					<PageHeader
-						eyebrow="Roshta"
+						eyebrow="Prescription"
 						title={data.patient_name || data.name}
 						subtitle={`${data.prescription_date || ''} · ${data.doctor || ''}`}
 						actions={actions}
@@ -168,20 +166,31 @@ export function PrescriptionPage({
 						<SoftBadge>{data.prescription_status || 'Draft'}</SoftBadge>
 						{data.appointment ? (
 							<Link className="text-sm font-semibold text-brand" to={`/appointments/${data.appointment}`}>
-								{data.appointment}
+								Open appointment
 							</Link>
 						) : null}
 					</div>
 				</>
 			)}
-			{msg ? <p className="mb-3 text-sm text-brand">{msg}</p> : null}
-			{err ? <div className="mb-3"><ErrorBlock message={err} /></div> : null}
+			{msg ? (
+				<div className="mb-3">
+					<SuccessBlock message={msg} />
+				</div>
+			) : null}
+			{err ? (
+				<div className="mb-3">
+					<Alert tone="error">{err}</Alert>
+				</div>
+			) : null}
 
 			<div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-				<section className="space-y-3">
+				<section className="nb-panel divide-y divide-surface-line overflow-hidden">
+					{(items || []).length === 0 ? (
+						<p className="px-4 py-6 text-sm text-ink/45">No medicines yet. Add from the catalogue.</p>
+					) : null}
 					{(items || []).map((item, idx) => (
-						<div key={`${item.medicine}-${idx}`} className="nb-panel grid gap-2 p-4 sm:grid-cols-2">
-							<div className="sm:col-span-2 flex items-center justify-between gap-2">
+						<div key={`${item.medicine}-${idx}`} className="grid gap-2 p-4 sm:grid-cols-6">
+							<div className="flex items-center justify-between gap-2 sm:col-span-6">
 								<p className="font-semibold text-brand-deep">{item.medicine_name || item.medicine}</p>
 								{!approved ? (
 									<button
@@ -202,8 +211,8 @@ export function PrescriptionPage({
 									['timing', 'Timing'],
 								] as const
 							).map(([key, label]) => (
-								<label key={key} className="text-sm">
-									<span className="mb-1 block text-xs font-semibold text-ink/55">{label}</span>
+								<label key={key} className="text-sm sm:col-span-1">
+									<span className="nb-label mb-1 block">{label}</span>
 									<input
 										className="nb-input"
 										disabled={approved}
@@ -214,8 +223,8 @@ export function PrescriptionPage({
 									/>
 								</label>
 							))}
-							<label className="text-sm sm:col-span-2">
-								<span className="mb-1 block text-xs font-semibold text-ink/55">How to take / instructions</span>
+							<label className="text-sm sm:col-span-6">
+								<span className="nb-label mb-1 block">Instructions</span>
 								<input
 									className="nb-input"
 									disabled={approved}
@@ -227,7 +236,7 @@ export function PrescriptionPage({
 							</label>
 						</div>
 					))}
-					<label className="nb-panel block p-4">
+					<label className="block p-4">
 						<span className="nb-label">Notes</span>
 						<textarea className="nb-input mt-2" disabled={approved} value={notes} onChange={(e) => setNotes(e.target.value)} />
 					</label>

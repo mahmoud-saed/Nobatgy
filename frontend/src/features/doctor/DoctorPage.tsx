@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { SoftBadge } from '@/components/ui/Badge'
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { IconArrowLeft, IconArrowRight, IconCheck, IconClipboard, IconPencil, IconUser } from '@/components/ui/Icons'
 import { EmptyState, ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
@@ -29,16 +30,12 @@ function ageFromDob(dob?: string | null): string | null {
 	return age >= 0 ? `${age}y` : null
 }
 
-function paymentLabel(row: DoctorQueueRow): { text: string; className: string } {
+function paymentLabel(row: DoctorQueueRow): { text: string; tone: 'brand' | 'accent' | 'muted' } {
 	const amount = egp(row.amount_due ?? row.consultation_price)
 	const status = String(row.payment_status || 'Unpaid')
-	if (status === 'Paid') {
-		return { text: `${amount} (Paid)`, className: 'bg-queue-done/15 text-queue-done' }
-	}
-	if (status === 'Partial') {
-		return { text: `${amount} (Partial)`, className: 'bg-accent/15 text-accent' }
-	}
-	return { text: `${amount} (Unpaid)`, className: 'bg-accent/15 text-accent' }
+	if (status === 'Paid') return { text: `${amount} · Paid`, tone: 'muted' }
+	if (status === 'Partial') return { text: `${amount} · Partial`, tone: 'accent' }
+	return { text: `${amount} · Unpaid`, tone: 'accent' }
 }
 
 function noteDateLabel(value?: string): string {
@@ -51,33 +48,40 @@ function noteDateLabel(value?: string): string {
 
 function NoteStatusPill({ status }: { status?: string }) {
 	const s = String(status || 'Draft')
-	const cls =
-		s === 'Approved'
-			? 'border-queue-done/35 bg-queue-done/10 text-queue-done'
-			: 'border-amber-300/80 bg-amber-50 text-amber-700'
-	return (
-		<span className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${cls}`}>
-			{s}
-		</span>
-	)
+	if (s === 'Approved') return <SoftBadge tone="muted">{s}</SoftBadge>
+	return <SoftBadge tone="accent">{s}</SoftBadge>
 }
 
-function SummaryGlance({ summary }: { summary: NonNullable<DoctorBoard['summary']> }) {
+function SummaryGlance({
+	summary,
+	onFocusWaiting,
+}: {
+	summary: NonNullable<DoctorBoard['summary']>
+	onFocusWaiting?: () => void
+}) {
 	const tiles = [
-		{ label: 'Scheduled', count: summary.scheduled, className: 'bg-brand/10 text-brand' },
-		{ label: 'Waiting', count: summary.waiting, className: 'bg-accent/10 text-accent' },
-		{ label: 'Inside', count: summary.inside, className: 'bg-brand-deep/10 text-brand-deep' },
-		{ label: 'Done', count: summary.done, className: 'bg-queue-done/10 text-queue-done' },
-		{ label: 'Remaining', count: summary.remaining, className: 'bg-surface-muted text-ink/80' },
+		{ label: 'Scheduled', count: summary.scheduled, countClass: 'text-brand', action: undefined as (() => void) | undefined },
+		{ label: 'Waiting', count: summary.waiting, countClass: 'text-accent', action: onFocusWaiting },
+		{ label: 'Inside', count: summary.inside, countClass: 'text-brand-deep', action: undefined },
+		{ label: 'Done', count: summary.done, countClass: 'text-success', action: undefined },
+		{ label: 'Remaining', count: summary.remaining, countClass: 'text-ink/80', action: undefined },
 	]
 	return (
 		<div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-			{tiles.map((tile) => (
-				<div key={tile.label} className={`rounded-xl px-3 py-2.5 ${tile.className}`}>
-					<p className="text-lg font-bold">{tile.count}</p>
-					<p className="text-[11px] opacity-75">{tile.label}</p>
-				</div>
-			))}
+			{tiles.map((tile) => {
+				const Tag = tile.action ? 'button' : 'div'
+				return (
+					<Tag
+						key={tile.label}
+						type={tile.action ? 'button' : undefined}
+						onClick={tile.action}
+						className={`nb-stat ${tile.action ? 'hover:border-brand/25' : ''}`}
+					>
+						<p className={`tabular text-lg font-bold ${tile.countClass}`}>{tile.count}</p>
+						<p className="text-xs text-ink/55">{tile.label}</p>
+					</Tag>
+				)
+			})}
 		</div>
 	)
 }
@@ -108,6 +112,7 @@ export function DoctorPage() {
 	const queueControl = !!data?.doctor_can_call_next
 	const canCallNext =
 		queueControl && (data.waiting?.length || 0) > 0 && (data.allow_multiple_inside || !data.current)
+	const nextWaiting = data?.waiting?.[0]
 
 	async function run(fn: () => Promise<unknown>) {
 		setError(null)
@@ -186,18 +191,25 @@ export function DoctorPage() {
 		}
 	}
 
+	function scrollToWaiting() {
+		document.getElementById('doctor-waiting')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+	}
+
 	return (
 		<div>
 			{confirmDialog}
 			<PageHeader
 				eyebrow="Today"
-				title="Dashboard"
-				subtitle="Call patients in, finish visits, and open the consultation workspace."
+				title="Consulting"
+				subtitle="Current patient, waiting queue, and recent notes"
 				actions={
 					<>
 						{canCallNext ? (
 							<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void onCallNext()}>
 								Call next
+								{nextWaiting?.patient_name ? (
+									<span className="hidden sm:inline"> · {nextWaiting.patient_name}</span>
+								) : null}
 							</button>
 						) : null}
 						<button type="button" className="nb-btn-ghost" onClick={() => void mutate()}>
@@ -208,8 +220,9 @@ export function DoctorPage() {
 			/>
 
 			{!queueControl ? (
-				<div className="mb-4 rounded-panel border border-surface-line bg-paper px-4 py-3 text-sm text-ink/70">
-					Reception controls the queue. Enable “Doctor Can Call Next Patient” in Clinic Settings to call, finish, or send back from here.
+				<div className="mb-4 nb-alert-info">
+					Reception controls the queue. Enable “Doctor Can Call Next Patient” in Clinic Settings to call, finish, or send
+					back from here.
 				</div>
 			) : null}
 
@@ -223,12 +236,10 @@ export function DoctorPage() {
 
 			{!isLoading && data ? (
 				<div className="space-y-4">
-					{data.summary ? <SummaryGlance summary={data.summary} /> : null}
+					{data.summary ? <SummaryGlance summary={data.summary} onFocusWaiting={scrollToWaiting} /> : null}
 
-					{/* Left: Current + Waiting + Completed · Right: Notes + Up next */}
 					<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
 						<div className="flex min-w-0 flex-col gap-4">
-							{/* Current patient */}
 							<section className="nb-panel p-5 sm:p-6">
 								<p className="nb-label">Current patient</p>
 								{data.current ? (
@@ -241,11 +252,7 @@ export function DoctorPage() {
 												const age = ageFromDob(data.current!.patient_dob)
 												const sex = data.current!.patient_sex
 												const demo = [age, sex].filter(Boolean).join(' · ')
-												return demo ? (
-													<span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-ink/70">
-														{demo}
-													</span>
-												) : null
+												return demo ? <SoftBadge tone="muted">{demo}</SoftBadge> : null
 											})()}
 										</div>
 
@@ -260,59 +267,51 @@ export function DoctorPage() {
 											</span>
 											{(() => {
 												const pay = paymentLabel(data.current!)
-												return (
-													<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${pay.className}`}>
-														{pay.text}
-													</span>
-												)
+												return <SoftBadge tone={pay.tone}>{pay.text}</SoftBadge>
 											})()}
 										</div>
 
 										<div className="mt-5 flex flex-wrap gap-2">
-											<Link className="nb-btn-primary !rounded-full" to={`/doctor/consult/${data.current.name}`}>
+											<Link className="nb-btn-primary" to={`/doctor/consult/${data.current.name}`}>
 												<IconPencil size={16} />
-												Open Consultation
+												Open consultation
 											</Link>
 											{queueControl ? (
 												<>
 													<button
 														type="button"
-														className="nb-btn-accent !rounded-full"
+														className="nb-btn-accent"
 														disabled={busy}
 														onClick={() => void onFinish(data.current!.name, data.current!.patient_name)}
 													>
 														<IconCheck size={16} />
-														Finish Visit
+														Finish visit
 													</button>
 													<button
 														type="button"
-														className="nb-btn-ghost !rounded-full"
+														className="nb-btn-ghost"
 														disabled={busy}
 														onClick={() => void onSendBack(data.current!.name, data.current!.patient_name)}
 													>
 														<IconArrowLeft size={16} />
-														Send Back
+														Send back
 													</button>
 												</>
 											) : null}
-											<Link className="nb-btn-ghost !rounded-full" to={`/patients/${data.current.patient}`}>
+											<Link className="nb-btn-ghost" to={`/patients/${data.current.patient}`}>
 												<IconUser size={16} />
-												Patient Profile
+												Patient profile
 											</Link>
 										</div>
 									</>
 								) : (
 									<>
-										<p className="mt-3 text-ink/55">No one Inside — call the next waiting patient when ready.</p>
+										<p className="mt-3 text-ink/55">No one inside. Call the next waiting patient when ready.</p>
 										{queueControl && canCallNext ? (
 											<div className="mt-4">
-												<button
-													type="button"
-													className="nb-btn-accent !rounded-full"
-													disabled={busy}
-													onClick={() => void onCallNext()}
-												>
+												<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void onCallNext()}>
 													Call next
+													{nextWaiting?.patient_name ? ` · ${nextWaiting.patient_name}` : ''}
 												</button>
 											</div>
 										) : null}
@@ -320,21 +319,23 @@ export function DoctorPage() {
 								)}
 							</section>
 
-							{/* Waiting queue */}
-							<section className="nb-panel p-4 sm:p-5">
+							<section id="doctor-waiting" className="nb-panel p-4 sm:p-5 scroll-mt-4">
 								<div className="mb-3 flex items-center justify-between gap-2">
-									<h3 className="text-base font-bold text-brand">Waiting Queue</h3>
-									<span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-accent/15 px-1.5 text-xs font-bold text-accent">
+									<h3 className="text-base font-bold text-brand">Waiting queue</h3>
+									<span className="tabular flex h-6 min-w-6 items-center justify-center rounded-md bg-warning-surface px-1.5 text-xs font-bold text-warning-text">
 										{(data.waiting || []).length}
 									</span>
 								</div>
-								{(data.waiting || []).length === 0 ? <EmptyState title="Queue is empty" /> : null}
+								{(data.waiting || []).length === 0 ? (
+									<EmptyState title="Queue is empty" body="New check-ins will appear here." />
+								) : null}
 								<div className="space-y-2">
-									{(data.waiting || []).map((row) => (
+									{(data.waiting || []).map((row, index) => (
 										<WaitingRow
 											key={row.name}
 											row={row}
 											busy={busy}
+											isNext={index === 0}
 											canCall={queueControl && (data.allow_multiple_inside || !data.current)}
 											onCall={() => void onCallPatient(row.name)}
 										/>
@@ -342,13 +343,12 @@ export function DoctorPage() {
 								</div>
 							</section>
 
-							{/* Completed today */}
 							<section className="nb-panel p-4 sm:p-5">
 								<div className="mb-3 flex items-start justify-between gap-2">
 									<div>
 										<div className="flex items-center gap-2">
-											<h3 className="text-base font-bold text-brand">Completed Today</h3>
-											<span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-queue-done/15 px-1.5 text-xs font-bold text-queue-done">
+											<h3 className="text-base font-bold text-brand">Completed today</h3>
+											<span className="tabular flex h-6 min-w-6 items-center justify-center rounded-md bg-success-surface px-1.5 text-xs font-bold text-success-text">
 												{(data.completed || []).length}
 											</span>
 										</div>
@@ -356,27 +356,24 @@ export function DoctorPage() {
 									</div>
 								</div>
 								{(data.completed || []).length === 0 ? (
-									<p className="text-sm text-ink/45">No finished visits yet.</p>
+									<EmptyState title="No finished visits yet" />
 								) : (
 									<ul className="divide-y divide-surface-line">
 										{(data.completed || []).map((row) => (
 											<li key={row.name} className="flex items-center gap-3 py-3">
-												<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-queue-done/15 text-queue-done">
+												<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success-surface text-success-text">
 													<IconCheck size={16} />
 												</span>
 												<div className="min-w-0 flex-1">
-													<p className="truncate font-bold text-brand-deep">{row.patient_name}</p>
+													<p className="truncate font-semibold text-brand-deep">{row.patient_name}</p>
 													<p className="mt-0.5 text-xs text-ink/50">
-														Token #{row.queue_number || '—'}
+														<span className="tabular">Token #{row.queue_number || '—'}</span>
 														{' · '}
 														Finished {formatTime(row.completed_time || row.appointment_time)}
 														{row.consultation_type ? ` · ${row.consultation_type}` : ''}
 													</p>
 												</div>
-												<Link
-													className="nb-btn-ghost !rounded-full !px-3 !py-1.5 text-xs"
-													to={`/doctor/consult/${row.name}`}
-												>
+												<Link className="nb-btn-ghost !px-3 !py-1.5 text-xs" to={`/doctor/consult/${row.name}`}>
 													View
 												</Link>
 											</li>
@@ -386,16 +383,14 @@ export function DoctorPage() {
 							</section>
 						</div>
 
-						{/* Right column */}
 						<div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
-							{/* Recent notes */}
 							<section className="nb-panel flex min-h-[280px] flex-col p-4 sm:p-5">
 								<div className="mb-1 flex items-start justify-between gap-2">
 									<div>
-										<h3 className="text-base font-bold text-brand">Recent Notes</h3>
+										<h3 className="text-base font-bold text-brand">Recent notes</h3>
 										<p className="mt-0.5 text-xs text-ink/50">Patient encounter documentation</p>
 									</div>
-									<span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-brand/10 px-1.5 text-xs font-bold text-brand">
+									<span className="tabular flex h-6 min-w-6 items-center justify-center rounded-md bg-brand/10 px-1.5 text-xs font-bold text-brand">
 										{(data.recent_notes || []).length}
 									</span>
 								</div>
@@ -407,14 +402,14 @@ export function DoctorPage() {
 										{(data.recent_notes || []).map((n) => (
 											<li key={n.name}>
 												<Link
-													className="flex items-center gap-3 py-3 transition hover:bg-surface-muted/60"
+													className="flex items-center gap-3 py-3 transition duration-300 ease-out hover:bg-surface-muted/60"
 													to={`/clinical/notes/${n.name}`}
 												>
-													<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
+													<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
 														<IconClipboard size={16} />
 													</span>
 													<span className="min-w-0 flex-1">
-														<p className="truncate font-bold text-brand-deep">{n.patient_name || n.name}</p>
+														<p className="truncate font-semibold text-brand-deep">{n.patient_name || n.name}</p>
 														<p className="mt-0.5 text-xs text-ink/50">{noteDateLabel(n.consultation_date)}</p>
 													</span>
 													<NoteStatusPill status={n.note_status} />
@@ -425,82 +420,11 @@ export function DoctorPage() {
 								)}
 
 								{data.current?.patient ? (
-									<Link
-										className="nb-btn-ghost mt-auto w-full !rounded-full"
-										to={`/patients/${data.current.patient}/timeline`}
-									>
+									<Link className="nb-btn-ghost mt-auto w-full" to={`/patients/${data.current.patient}/timeline`}>
 										View all medical records
 										<IconArrowRight size={16} />
 									</Link>
 								) : null}
-							</section>
-
-							{/* Up next — actionable queue focus (replaces unused clinical shortcuts) */}
-							<section className="rounded-panel bg-brand p-4 text-white shadow-soft sm:p-5">
-								<div className="mb-3">
-									<h3 className="text-base font-bold">Up next</h3>
-									<p className="mt-0.5 text-xs text-white/65">Keep the waiting queue moving</p>
-								</div>
-
-								{(data.waiting || []).length > 0 ? (
-									<div className="space-y-3">
-										<div className="rounded-xl bg-white/10 px-3 py-3">
-											<p className="text-xs text-white/60">Next in line</p>
-											<p className="mt-1 text-lg font-bold">{data.waiting[0].patient_name}</p>
-											<p className="mt-0.5 text-xs text-white/70">
-												#{data.waiting[0].queue_number || '—'}
-												{' · '}
-												{formatTime(data.waiting[0].appointment_time)}
-												{data.waiting[0].consultation_type ? ` · ${data.waiting[0].consultation_type}` : ''}
-											</p>
-										</div>
-										<div className="flex items-center justify-between gap-3">
-											{queueControl && (data.allow_multiple_inside || !data.current) ? (
-												<button
-													type="button"
-													className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-accent px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:opacity-50"
-													disabled={busy}
-													onClick={() => void onCallPatient(data.waiting[0].name)}
-												>
-													Call this patient
-												</button>
-											) : (
-												<p className="min-w-0 flex-1 text-xs text-white/70">
-													{data.current
-														? 'Finish or send back the current patient before calling the next.'
-														: 'Queue control is off — ask reception to call the next patient.'}
-												</p>
-											)}
-											<Link
-												className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-medium text-white hover:bg-white/15"
-												to={`/doctor/consult/${data.waiting[0].name}`}
-											>
-												Open
-											</Link>
-										</div>
-										{data.summary ? (
-											<p className="text-xs text-white/55">
-												{data.summary.remaining} remaining today · {data.summary.done} done
-											</p>
-										) : null}
-									</div>
-								) : data.current ? (
-									<div className="space-y-3">
-										<p className="text-sm text-white/80">
-											Waiting is clear. Finish the visit for{' '}
-											<span className="font-semibold text-white">{data.current.patient_name}</span> when ready.
-										</p>
-										<Link
-											className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-3.5 py-2 text-sm font-medium text-brand hover:bg-white/95"
-											to={`/doctor/consult/${data.current.name}`}
-										>
-											<IconPencil size={16} />
-											Back to consultation
-										</Link>
-									</div>
-								) : (
-									<p className="text-sm text-white/75">You&apos;re caught up — no one waiting right now.</p>
-								)}
 							</section>
 						</div>
 					</div>
@@ -514,20 +438,29 @@ function WaitingRow({
 	row,
 	busy,
 	canCall,
+	isNext,
 	onCall,
 }: {
 	row: DoctorQueueRow
 	busy: boolean
 	canCall: boolean
+	isNext?: boolean
 	onCall: () => void
 }) {
 	return (
-		<div className="flex items-center gap-3 rounded-xl border border-surface-line bg-surface px-3 py-2.5">
-			<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-sm font-bold text-accent">
+		<div
+			className={`flex items-center gap-3 rounded-lg border bg-surface px-3 py-2.5 ${
+				isNext ? 'border-accent/40 ring-1 ring-accent/15' : 'border-surface-line'
+			}`}
+		>
+			<div className="tabular flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning-surface text-sm font-bold text-warning-text">
 				{row.queue_number || '—'}
 			</div>
 			<div className="min-w-0 flex-1">
-				<p className="truncate font-semibold text-brand-deep">{row.patient_name}</p>
+				<p className="truncate font-semibold text-brand-deep">
+					{row.patient_name}
+					{isNext ? <span className="ml-2 text-xs font-medium text-accent">Next</span> : null}
+				</p>
 				<p className="text-xs text-ink/55">
 					{formatTime(row.appointment_time)}
 					{row.consultation_type ? ` · ${row.consultation_type}` : ''}

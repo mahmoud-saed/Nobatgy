@@ -156,14 +156,14 @@ export function ReceptionPage() {
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Today"
-				title="Dashboard"
-				subtitle={`${todayLabel} · ${data.length} appointments · drag cards between columns to update status`}
+				eyebrow={todayLabel}
+				title="Front desk"
+				subtitle={`${data.length} appointments today`}
 				actions={
 					<>
 						<button
 							type="button"
-							className={soundOn ? 'nb-btn-primary' : 'nb-btn-ghost'}
+							className="nb-btn-ghost"
 							onClick={() => {
 								const next = !soundOn
 								setSoundOn(next)
@@ -171,7 +171,7 @@ export function ReceptionPage() {
 								if (next) playQueueAlert()
 							}}
 						>
-							Sound: {soundOn ? 'On' : 'Off'}
+							Sound {soundOn ? 'on' : 'off'}
 						</button>
 						<button type="button" className="nb-btn-ghost" onClick={() => void mutate()}>
 							Refresh
@@ -182,7 +182,7 @@ export function ReceptionPage() {
 						</button>
 						<button type="button" className="nb-btn-primary" onClick={() => setModal('book')}>
 							<IconUserPlus size={16} />
-							Check in / Book
+							Book
 						</button>
 					</>
 				}

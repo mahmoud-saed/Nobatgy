@@ -28,16 +28,39 @@ export default {
 					done: '#2a9d8e',
 					closed: '#6c757d',
 				},
+				success: {
+					DEFAULT: '#2a9d8e',
+					surface: '#e7f6f2',
+					text: '#1d6f64',
+				},
+				warning: {
+					DEFAULT: '#e36414',
+					surface: '#fff1e8',
+					text: '#b84d0f',
+				},
+				danger: {
+					DEFAULT: '#c44b3a',
+					surface: '#fceeed',
+					text: '#9a3a2e',
+				},
+				info: {
+					DEFAULT: '#2f4858',
+					surface: '#eef3f5',
+					text: '#2f4858',
+				},
 			},
 			fontFamily: {
-				sans: ['Roboto', 'ui-sans-serif', 'sans-serif'],
-				display: ['Roboto', 'ui-sans-serif', 'sans-serif'],
+				sans: ['Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+				mono: ['Geist Mono', 'ui-monospace', 'monospace'],
 			},
 			boxShadow: {
-				soft: '0 1px 2px rgb(33 37 41 / 4%), 0 10px 28px rgb(0 20 39 / 8%)',
+				soft: '0 1px 2px rgb(33 37 41 / 4%), 0 8px 24px rgb(0 20 39 / 6%)',
 			},
 			borderRadius: {
-				panel: '14px',
+				panel: '12px',
+			},
+			transitionTimingFunction: {
+				out: 'cubic-bezier(0.22, 1, 0.36, 1)',
 			},
 		},
 	},

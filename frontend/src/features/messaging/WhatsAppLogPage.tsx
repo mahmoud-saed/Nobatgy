@@ -30,32 +30,36 @@ export function WhatsAppLogPage() {
 			/>
 			{isLoading ? <LoadingBlock /> : null}
 			{error ? <ErrorBlock message={errMessage(error)} /> : null}
-			{!isLoading && !error && !(data || []).length ? <EmptyState title="No messages logged yet" /> : null}
-			<div className="space-y-2">
-				{(data || []).map((row) => (
-					<div key={row.name} className="nb-panel flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<div className="flex flex-wrap items-center gap-2">
-								<span className="font-semibold text-brand-deep">{row.event_type || row.name}</span>
-								<SoftBadge tone="muted">{row.direction || '—'}</SoftBadge>
-								<SoftBadge tone={row.status === 'Failed' ? 'accent' : 'brand'}>{row.status || '—'}</SoftBadge>
+			{!isLoading && !error && !(data || []).length ? (
+				<EmptyState title="No messages logged yet" body="Booking confirmations and shares will appear here." />
+			) : null}
+			<div className="overflow-hidden rounded-panel border border-surface-line bg-paper shadow-soft">
+				<ul className="divide-y divide-surface-line">
+					{(data || []).map((row) => (
+						<li key={row.name} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+							<div className="min-w-0">
+								<div className="flex flex-wrap items-center gap-2">
+									<span className="font-semibold text-brand-deep">{row.event_type || row.name}</span>
+									<SoftBadge tone="muted">{row.direction || '—'}</SoftBadge>
+									<SoftBadge tone={row.status === 'Failed' ? 'accent' : 'brand'}>{row.status || '—'}</SoftBadge>
+								</div>
+								<p className="mt-1 text-sm text-ink/60">
+									<span className="tabular">{row.creation}</span>
+									{row.to_number ? ` · ${row.to_number}` : ''}
+									{row.patient ? (
+										<>
+											{' · '}
+											<Link className="text-brand underline-offset-2 hover:underline" to={`/patients/${row.patient}`}>
+												{row.patient}
+											</Link>
+										</>
+									) : null}
+								</p>
+								{row.error_message ? <p className="mt-1 text-xs text-danger-text">{row.error_message}</p> : null}
 							</div>
-							<p className="mt-1 text-sm text-ink/60">
-								{row.creation}
-								{row.to_number ? ` · ${row.to_number}` : ''}
-								{row.patient ? (
-									<>
-										{' · '}
-										<Link className="text-brand underline-offset-2 hover:underline" to={`/patients/${row.patient}`}>
-											{row.patient}
-										</Link>
-									</>
-								) : null}
-							</p>
-							{row.error_message ? <p className="mt-1 text-xs text-accent">{row.error_message}</p> : null}
-						</div>
-					</div>
-				))}
+						</li>
+					))}
+				</ul>
 			</div>
 		</div>
 	)

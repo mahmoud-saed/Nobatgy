@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { SoftBadge } from '@/components/ui/Badge'
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ErrorBlock, LoadingBlock } from '@/components/ui/PageHeader'
+import { Tabs } from '@/components/ui/Tabs'
 import { ClinicalNotePage, PrescriptionPage, TimelinePage } from '@/features/clinical'
 import { InvestigationsPanel } from '@/features/doctor/InvestigationsPanel'
 import { errMessage, unwrapMessage, useFrappeGetCall, useFrappePostCall } from '@/lib/frappe'
@@ -203,14 +204,15 @@ export function ConsultationWorkspace() {
 					<div className="min-w-0">
 						<p className="nb-label">Consultation</p>
 						<div className="mt-1 flex flex-wrap items-center gap-2">
-							<h1 className="font-display text-3xl tracking-tight text-brand">{patientName}</h1>
+							<h1 className="text-3xl font-bold tracking-tight text-brand">{patientName}</h1>
 							{age ? <SoftBadge tone="muted">{age}</SoftBadge> : null}
 							{ctx?.appointment?.queue_status ? <SoftBadge tone="accent">{ctx.appointment.queue_status}</SoftBadge> : null}
 						</div>
 						<p className="mt-1 text-sm text-ink/65">
 							{ctx?.appointment?.consultation_type || 'Visit'}
-							{ctx?.appointment?.queue_number ? ` · #${ctx.appointment.queue_number}` : ''}
-							{appointmentId ? ` · ${appointmentId}` : ''}
+							{ctx?.appointment?.queue_number ? (
+								<span className="tabular"> · #{ctx.appointment.queue_number}</span>
+							) : null}
 						</p>
 						{historySnippet ? (
 							<p className="mt-2 max-w-2xl text-sm text-ink/70">
@@ -246,28 +248,19 @@ export function ConsultationWorkspace() {
 
 			{!isLoading && ctx ? (
 				<>
-					<nav className="mb-4 flex flex-wrap gap-1 border-b border-surface-line pb-px">
-						{TABS.map((t) => {
-							const active = tab === t.id
-							return (
-								<button
-									key={t.id}
-									type="button"
-									onClick={() => setTab(t.id)}
-									className={`rounded-t-lg px-3.5 py-2 text-sm font-medium transition ${
-										active
-											? 'border border-b-paper border-surface-line bg-paper text-brand'
-											: 'text-ink/60 hover:bg-surface-muted hover:text-brand'
-									}`}
-								>
-									{t.label}
-									{t.id === 'investigations' && ctx.investigation_count ? (
-										<span className="ml-1.5 text-xs text-ink/45">{ctx.investigation_count}</span>
-									) : null}
-								</button>
-							)
-						})}
-					</nav>
+					<div className="mb-4">
+						<Tabs
+							items={TABS.map((t) => ({
+								id: t.id,
+								label:
+									t.id === 'investigations' && ctx.investigation_count
+										? `${t.label} (${ctx.investigation_count})`
+										: t.label,
+							}))}
+							value={tab}
+							onChange={(id) => setTab(id as TabId)}
+						/>
+					</div>
 
 					{tab === 'overview' ? (
 						<section className="grid gap-4 lg:grid-cols-2">

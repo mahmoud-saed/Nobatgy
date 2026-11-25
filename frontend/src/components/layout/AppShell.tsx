@@ -23,9 +23,9 @@ type NavItem = {
 }
 
 function iconFor(label: string, area: NavArea): NavItem['icon'] {
-	if (label === 'Dashboard') return IconLayoutDashboard
+	if (label === 'Front desk' || label === 'Dashboard') return IconLayoutDashboard
 	if (label === 'Consulting') return IconStethoscope
-	if (label === 'Front desk') return IconBuilding
+	if (label === 'Reception') return IconBuilding
 	if (area === 'patients') return IconUsers
 	if (area === 'appointments') return IconCalendar
 	if (area === 'messaging') return IconMessage
@@ -49,14 +49,14 @@ function buildNavItems(args: {
 	const doctorOk = canAccess('doctor')
 	const receptionOk = canAccess('reception')
 	if (doctorOk && !receptionOk) {
-		items.push({ to: '/doctor', label: 'Dashboard', area: 'doctor', end: true, icon: iconFor('Dashboard', 'doctor') })
+		items.push({ to: '/doctor', label: 'Consulting', area: 'doctor', end: true, icon: iconFor('Consulting', 'doctor') })
 	} else if (receptionOk && !doctorOk) {
 		items.push({
 			to: '/reception',
-			label: 'Dashboard',
+			label: 'Front desk',
 			area: 'reception',
 			end: true,
-			icon: iconFor('Dashboard', 'reception'),
+			icon: iconFor('Front desk', 'reception'),
 		})
 	} else if (doctorOk && receptionOk) {
 		const preferred =
@@ -67,10 +67,10 @@ function buildNavItems(args: {
 					: '/reception'
 		items.push({
 			to: preferred,
-			label: 'Dashboard',
+			label: preferred === '/doctor' ? 'Consulting' : 'Front desk',
 			area: preferred === '/doctor' ? 'doctor' : 'reception',
 			end: true,
-			icon: iconFor('Dashboard', preferred === '/doctor' ? 'doctor' : 'reception'),
+			icon: iconFor(preferred === '/doctor' ? 'Consulting' : 'Front desk', preferred === '/doctor' ? 'doctor' : 'reception'),
 		})
 		const other = preferred === '/doctor' ? '/reception' : '/doctor'
 		const otherLabel = other === '/doctor' ? 'Consulting' : 'Front desk'
@@ -105,7 +105,7 @@ function NavItemLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
 			end={item.end}
 			onClick={onNavigate}
 			className={({ isActive }) =>
-				`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition ${
+				`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 ${
 					isActive ? 'bg-brand text-white' : 'text-brand-deep/85 hover:bg-surface-muted hover:text-brand'
 				}`
 			}
@@ -136,13 +136,13 @@ function SidebarBody({
 			<div className="border-b border-surface-line px-5 py-5">
 				<NavLink to={brandHome} className="block" onClick={onNavigate}>
 					<span className="text-2xl font-bold tracking-tight text-brand">Nobatgy</span>
-					<span className="mt-1 block text-[10px] font-medium uppercase tracking-[0.14em] text-accent">
+					<span className="mt-1 block text-xs font-medium tracking-wide text-accent">
 						{persona} · clinic
 					</span>
 				</NavLink>
 			</div>
 
-			<nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+			<nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Main">
 				{items.map((item) => (
 					<NavItemLink key={`${item.to}-${item.label}`} item={item} onNavigate={onNavigate} />
 				))}
@@ -188,8 +188,8 @@ export function AppShell() {
 	}
 
 	return (
-		<div className="flex min-h-screen bg-surface text-ink">
-			<aside className="sticky top-0 z-30 hidden h-screen w-60 shrink-0 border-r border-surface-line bg-paper md:block">
+		<div className="flex min-h-dvh bg-surface text-ink">
+			<aside className="sticky top-0 z-30 hidden h-dvh w-60 shrink-0 border-r border-surface-line bg-paper md:block">
 				<SidebarBody
 					items={items}
 					brandHome={brandHome}
@@ -242,7 +242,12 @@ export function AppShell() {
 
 				<main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
 					<div className="mx-auto max-w-[1400px]">
-						<Outlet />
+						<a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-lg focus:bg-paper focus:px-3 focus:py-2">
+							Skip to content
+						</a>
+						<div id="main-content">
+							<Outlet />
+						</div>
 					</div>
 				</main>
 			</div>

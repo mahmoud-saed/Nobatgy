@@ -11,7 +11,9 @@
     "copy-html-entry": "cp ../nobatgy/public/frontend/index.html ../nobatgy/www/frontend.html"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "frappe-react-sdk": "^1.17.1",
+    "geist": "^1.9.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5"

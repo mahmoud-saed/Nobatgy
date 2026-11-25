@@ -88,7 +88,7 @@ export function AppointmentsPage() {
 			<PageHeader
 				eyebrow="Schedule"
 				title="Appointments"
-				subtitle={`${dayLabel} · ${rows.length} booked · drag between Arriving / Waiting / With doctor / Checkout`}
+				subtitle={`${dayLabel} · ${rows.length} appointments`}
 				actions={
 					<>
 						<input type="date" className="nb-input !w-auto" value={date} onChange={(e) => setDate(e.target.value)} />

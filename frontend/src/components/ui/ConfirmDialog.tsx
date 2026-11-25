@@ -46,9 +46,7 @@ export function ConfirmDialogView({
 			elevate
 			hideClose
 			onClose={busy ? () => undefined : onCancel}
-		>
-			<div className="space-y-5">
-				<div className="text-sm leading-relaxed text-ink/75">{message}</div>
+			footer={
 				<div className="flex flex-wrap justify-end gap-2">
 					<button type="button" className="nb-btn-ghost" disabled={busy} onClick={onCancel}>
 						{cancelLabel}
@@ -57,7 +55,9 @@ export function ConfirmDialogView({
 						{busy ? 'Working…' : confirmLabel}
 					</button>
 				</div>
-			</div>
+			}
+		>
+			<div className="text-sm leading-relaxed text-ink/75">{message}</div>
 		</Modal>
 	)
 }

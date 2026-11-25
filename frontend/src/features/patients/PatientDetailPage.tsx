@@ -160,7 +160,7 @@ export function PatientDetailPage() {
 				}
 			/>
 
-			{msg ? <p className="mb-3 text-sm text-brand">{msg}</p> : null}
+			{msg ? <div className="mb-3 nb-alert-success">{msg}</div> : null}
 			{err ? <div className="mb-3"><ErrorBlock message={err} /></div> : null}
 
 			<div className="grid gap-4 lg:grid-cols-3">
@@ -180,8 +180,6 @@ export function PatientDetailPage() {
 							<dd>
 								{data.sex || '—'} · {data.dob || '—'}
 							</dd>
-						</div>
-						<div>
 						</div>
 						<div>
 							<dt className="nb-label">Email</dt>

@@ -1,3 +1,19 @@
+@font-face {
+	font-family: Geist;
+	src: url('../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2') format('woff2');
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Geist Mono';
+	src: url('../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2') format('woff2');
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,9 +26,12 @@
 	--accent: #e36414;
 	--surface: #f4f6f7;
 	--line: #e3e8ea;
+	--success: #2a9d8e;
+	--warning: #e36414;
+	--danger: #c44b3a;
 	color: var(--ink);
 	background: var(--surface);
-	font-family: Roboto, ui-sans-serif, sans-serif;
+	font-family: Geist, ui-sans-serif, system-ui, sans-serif;
 	font-synthesis: none;
 	text-rendering: optimizeLegibility;
 	-webkit-font-smoothing: antialiased;
@@ -30,21 +49,28 @@ body {
 	color: var(--ink);
 }
 
+@layer utilities {
+	.tabular {
+		font-variant-numeric: tabular-nums;
+		font-family: 'Geist Mono', ui-monospace, monospace;
+	}
+}
+
 @layer components {
 	.nb-panel {
 		@apply rounded-panel border border-surface-line bg-paper shadow-soft;
 	}
 
 	.nb-label {
-		@apply text-xs font-medium uppercase tracking-[0.08em] text-brand-deep/60;
+		@apply text-xs font-medium tracking-wide text-brand-deep/60;
 	}
 
 	.nb-input {
-		@apply w-full rounded-lg border border-surface-line bg-paper px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink/35 focus:border-brand focus:ring-2 focus:ring-brand/15;
+		@apply w-full rounded-lg border border-surface-line bg-paper px-3 py-2 text-sm text-ink outline-none transition duration-300 ease-out placeholder:text-ink/35 focus:border-brand focus:ring-2 focus:ring-brand/15;
 	}
 
 	.nb-btn {
-		@apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+		@apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
 	}
 
 	.nb-btn-primary {
@@ -60,10 +86,60 @@ body {
 	}
 
 	.nb-btn-danger {
-		@apply nb-btn border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15;
+		@apply nb-btn border border-danger/25 bg-danger-surface text-danger-text hover:bg-danger/15;
 	}
 
 	.nb-chip {
 		@apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium;
+	}
+
+	.nb-alert {
+		@apply rounded-lg border px-3 py-2.5 text-sm;
+	}
+
+	.nb-alert-error {
+		@apply nb-alert border-danger/25 bg-danger-surface text-danger-text;
+	}
+
+	.nb-alert-success {
+		@apply nb-alert border-success/25 bg-success-surface text-success-text;
+	}
+
+	.nb-alert-info {
+		@apply nb-alert border-info/20 bg-info-surface text-info-text;
+	}
+
+	.nb-alert-warning {
+		@apply nb-alert border-warning/25 bg-warning-surface text-warning-text;
+	}
+
+	.nb-stat {
+		@apply rounded-panel border border-surface-line bg-paper px-3 py-3 text-left transition duration-300 ease-out;
+	}
+
+	.nb-stat-active {
+		@apply border-brand ring-2 ring-brand/15;
+	}
+
+	.nb-tab {
+		@apply rounded-lg px-3 py-2 text-sm font-semibold text-ink/55 transition duration-300 ease-out hover:bg-surface-muted hover:text-ink;
+	}
+
+	.nb-tab-active {
+		@apply nb-tab bg-brand text-white hover:bg-brand hover:text-white;
+	}
+
+	.nb-skeleton {
+		@apply animate-pulse rounded-lg bg-surface-muted;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
 	}
 }

@@ -267,8 +267,8 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 		<>
 		<Modal open={open} onClose={onClose} title={title} wide>
 			<div className="space-y-4">
-				{error ? <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{error}</p> : null}
-				{success ? <p className="rounded-lg bg-[#e7f6f2] px-3 py-2 text-sm text-queue-done">{success}</p> : null}
+				{error ? <div className="nb-alert-error">{error}</div> : null}
+				{success ? <div className="nb-alert-success">{success}</div> : null}
 
 				<section>
 					<p className="nb-label mb-2">Patient</p>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Alert } from '@/components/ui/Alert'
 import { Modal } from '@/components/ui/Modal'
 import { errMessage, useFrappePostCall } from '@/lib/frappe'
 import { egp } from '@/lib/format'
@@ -71,20 +72,37 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 	if (!row) return null
 
 	return (
-		<Modal open={open} onClose={onClose} title="Payment">
+		<Modal
+			open={open}
+			onClose={onClose}
+			title="Payment"
+			footer={
+				<div className="flex flex-wrap justify-end gap-2">
+					<button type="button" className="nb-btn-ghost" onClick={onClose} disabled={busy}>
+						Cancel
+					</button>
+					<button type="button" className="nb-btn-primary" disabled={busy} onClick={() => void markPaid()}>
+						Mark paid
+					</button>
+					<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void save()}>
+						{busy ? 'Saving…' : 'Save payment'}
+					</button>
+				</div>
+			}
+		>
 			<div className="space-y-4">
 				<div>
 					<p className="font-semibold text-ink">{row.patient_name || row.patient}</p>
 					<p className="text-sm text-ink/55">
-						{row.consultation_type || 'Consultation'} · price {egp(price)}
+						{row.consultation_type || 'Consultation'} · price <span className="tabular">{egp(price)}</span>
 					</p>
 				</div>
 
-				{error ? <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{error}</p> : null}
+				{error ? <Alert tone="error">{error}</Alert> : null}
 
 				<div className="grid gap-3 sm:grid-cols-2">
 					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Status</span>
+						<span className="nb-label mb-1 block">Status</span>
 						<select className="nb-input" value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
 							<option value="Unpaid">Unpaid</option>
 							<option value="Partial">Partial</option>
@@ -92,7 +110,7 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 						</select>
 					</label>
 					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Method</span>
+						<span className="nb-label mb-1 block">Method</span>
 						<select className="nb-input" value={method} onChange={(e) => setMethod(e.target.value)}>
 							<option value="Cash">Cash</option>
 							<option value="Insurance">Insurance</option>
@@ -100,9 +118,9 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 						</select>
 					</label>
 					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Discount %</span>
+						<span className="nb-label mb-1 block">Discount %</span>
 						<input
-							className="nb-input"
+							className="nb-input tabular"
 							type="number"
 							min={0}
 							max={100}
@@ -114,9 +132,9 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 						/>
 					</label>
 					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Discount amount</span>
+						<span className="nb-label mb-1 block">Discount amount</span>
 						<input
-							className="nb-input"
+							className="nb-input tabular"
 							type="number"
 							min={0}
 							value={discountAmount}
@@ -126,10 +144,10 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 							}}
 						/>
 					</label>
-					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Amount paid</span>
+					<label className="block text-sm sm:col-span-2">
+						<span className="nb-label mb-1 block">Amount paid</span>
 						<input
-							className="nb-input"
+							className="nb-input tabular"
 							type="number"
 							min={0}
 							value={amountPaid}
@@ -138,27 +156,15 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 					</label>
 				</div>
 
-				<div className="rounded-xl bg-surface-muted px-3 py-3 text-sm">
+				<div className="rounded-lg bg-surface-muted px-3 py-3 text-sm">
 					<div className="flex justify-between gap-2">
 						<span className="text-ink/55">Amount due</span>
-						<span className="font-semibold">{egp(previewDue)}</span>
+						<span className="tabular font-semibold">{egp(previewDue)}</span>
 					</div>
 					<div className="mt-1 flex justify-between gap-2">
 						<span className="text-ink/55">Remaining</span>
-						<span className="font-semibold">{egp(remaining)}</span>
+						<span className="tabular font-semibold">{egp(remaining)}</span>
 					</div>
-				</div>
-
-				<div className="flex flex-wrap justify-end gap-2 pt-1">
-					<button type="button" className="nb-btn-ghost" onClick={onClose} disabled={busy}>
-						Cancel
-					</button>
-					<button type="button" className="nb-btn-ghost" disabled={busy} onClick={() => void markPaid()}>
-						Mark paid
-					</button>
-					<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void save()}>
-						{busy ? 'Saving…' : 'Save payment'}
-					</button>
 				</div>
 			</div>
 		</Modal>

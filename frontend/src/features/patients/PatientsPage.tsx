@@ -215,18 +215,10 @@ export function PatientsPage() {
 							key={f.key}
 							type="button"
 							onClick={() => setFilter(f.key)}
-							className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium transition ${
-								filter === f.key ? 'bg-brand text-white' : 'bg-white text-ink/70 shadow-sm hover:bg-surface-muted'
-							}`}
+							className={filter === f.key ? 'nb-tab-active' : 'nb-tab border border-surface-line bg-paper'}
 						>
 							{f.label}
-							<span
-								className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] ${
-									filter === f.key ? 'bg-white/20 text-white' : 'bg-surface-muted text-ink/55'
-								}`}
-							>
-								{f.count}
-							</span>
+							<span className="tabular ml-1 text-xs opacity-70">{f.count}</span>
 						</button>
 					))}
 				</div>
@@ -239,72 +231,58 @@ export function PatientsPage() {
 				<EmptyState title="No patients found" body="Try another search or register a new patient." />
 			) : null}
 
-			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
 				{list.map((p) => {
 					const age = ageFromDob(p.dob)
 					const active = (p.status || 'Active') === 'Active'
 					return (
-						<article
-							key={p.name}
-							className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_6px_18px_rgba(33,37,41,0.06)]"
-						>
+						<article key={p.name} className="nb-panel flex flex-col p-4">
 							<div className="flex items-start gap-3">
-								<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-sm font-bold text-brand">
+								<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-sm font-bold text-brand">
 									{initials(p.patient_name)}
 								</div>
 								<div className="min-w-0 flex-1">
-									<Link to={`/patients/${p.name}`} className="block truncate text-[15px] font-semibold text-ink hover:text-brand">
+									<Link to={`/patients/${p.name}`} className="block truncate text-sm font-semibold text-ink hover:text-brand">
 										{p.patient_name || p.name}
 									</Link>
 									<p className="mt-0.5 truncate text-xs text-ink/45">{p.mobile || 'No mobile'}</p>
 								</div>
-								<span
-									className={`nb-chip shrink-0 rounded-full px-2 py-0.5 text-[10px] ${
-										active ? 'bg-[#e7f6f2] text-queue-done' : 'bg-surface-muted text-ink/50'
-									}`}
-								>
-									<span className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${active ? 'bg-queue-done' : 'bg-ink/30'}`} />
+								<span className={`nb-chip shrink-0 ${active ? 'bg-success-surface text-success-text' : 'bg-surface-muted text-ink/50'}`}>
 									{p.status || 'Active'}
 								</span>
 							</div>
 
-							<div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#f6f8f9] px-3 py-2.5">
+							<div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-surface-muted px-3 py-2.5">
 								<div>
-									<p className="text-[10px] uppercase tracking-wide text-ink/40">Sex / age</p>
+									<p className="nb-label">Sex / age</p>
 									<p className="mt-0.5 text-sm font-semibold text-ink">
 										{p.sex || '—'}
 										{age != null ? ` · ${age}` : ''}
 									</p>
 								</div>
 								<div>
-									<p className="text-[10px] uppercase tracking-wide text-ink/40">Insurance</p>
+									<p className="nb-label">Insurance</p>
 									<p className="mt-0.5 truncate text-sm font-semibold text-ink">
 										{p.has_insurance ? p.insurance_provider || 'Yes' : 'None'}
 									</p>
 								</div>
 								<div>
-									<p className="text-[10px] uppercase tracking-wide text-ink/40">Updated</p>
+									<p className="nb-label">Updated</p>
 									<p className="mt-0.5 text-sm font-semibold text-ink">{formatUpdated(p.modified)}</p>
 								</div>
 							</div>
 
 							<div className="mt-3 flex flex-wrap gap-1.5">
-								{p.clinic ? <span className="nb-chip rounded-full bg-brand/10 text-brand">{p.clinic}</span> : null}
-								{p.family_account ? <span className="nb-chip rounded-full bg-brand-deep/10 text-brand-deep">Family</span> : null}
-								{p.whatsapp_consent ? <span className="nb-chip rounded-full bg-accent/10 text-accent">WhatsApp</span> : null}
+								{p.clinic ? <span className="nb-chip bg-brand/10 text-brand">{p.clinic}</span> : null}
+								{p.family_account ? <span className="nb-chip bg-info-surface text-info-text">Family</span> : null}
+								{p.whatsapp_consent ? <span className="nb-chip bg-warning-surface text-warning-text">WhatsApp</span> : null}
 							</div>
 
 							<div className="mt-4 grid grid-cols-2 gap-2">
-								<Link
-									to={`/patients/${p.name}/timeline`}
-									className="inline-flex items-center justify-center rounded-xl border border-surface-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-muted"
-								>
+								<Link to={`/patients/${p.name}/timeline`} className="nb-btn-ghost !py-2 text-xs">
 									Timeline
 								</Link>
-								<Link
-									to={`/patients/${p.name}`}
-									className="inline-flex items-center justify-center rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-black"
-								>
+								<Link to={`/patients/${p.name}`} className="nb-btn-primary !py-2 text-xs">
 									Open profile
 								</Link>
 							</div>
@@ -313,9 +291,23 @@ export function PatientsPage() {
 				})}
 			</div>
 
-			<Modal open={openCreate} onClose={() => setOpenCreate(false)} title="Register patient">
+			<Modal
+				open={openCreate}
+				onClose={() => setOpenCreate(false)}
+				title="Register patient"
+				footer={
+					<div className="flex justify-end gap-2">
+						<button type="button" className="nb-btn-ghost" onClick={() => setOpenCreate(false)}>
+							Cancel
+						</button>
+						<button type="button" className="nb-btn-accent" disabled={!firstName || !mobile || creating} onClick={() => void onCreate()}>
+							{creating ? 'Saving…' : 'Create'}
+						</button>
+					</div>
+				}
+			>
 				<div className="space-y-3">
-					{createError ? <p className="text-sm text-accent">{createError}</p> : null}
+					{createError ? <div className="nb-alert-error">{createError}</div> : null}
 					<input className="nb-input" placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
 					<input className="nb-input" placeholder="Mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} />
 					<select className="nb-input" value={clinic} onChange={(e) => setClinic(e.target.value)}>
@@ -326,14 +318,6 @@ export function PatientsPage() {
 							</option>
 						))}
 					</select>
-					<div className="flex justify-end gap-2">
-						<button type="button" className="nb-btn-ghost" onClick={() => setOpenCreate(false)}>
-							Cancel
-						</button>
-						<button type="button" className="nb-btn-accent" disabled={!firstName || !mobile || creating} onClick={() => void onCreate()}>
-							{creating ? 'Saving…' : 'Create'}
-						</button>
-					</div>
 				</div>
 			</Modal>
 		</div>

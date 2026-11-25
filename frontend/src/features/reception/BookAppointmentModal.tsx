@@ -30,8 +30,21 @@ type Props = {
 	open: boolean
 	walkIn?: boolean
 	defaultDate?: string
+	/** Prefill from Front desk search so reception does not retype. */
+	initialQuery?: string
 	onClose: () => void
 	onCreated: () => void
+}
+
+function splitSearchQuery(raw: string): { query: string; firstName: string; mobile: string } {
+	const query = raw.trim()
+	const digits = query.replace(/[^\d+]/g, '')
+	const looksPhone = digits.replace(/\D/g, '').length >= 8 && /^[\d+\s\-()]+$/.test(query)
+	if (looksPhone) {
+		return { query, firstName: '', mobile: query }
+	}
+	const parts = query.split(/\s+/).filter(Boolean)
+	return { query, firstName: parts[0] || '', mobile: '' }
 }
 
 function flattenDuplicates(payload: DuplicatePayload | null | undefined): DuplicateMatch[] {
@@ -48,7 +61,7 @@ function flattenDuplicates(payload: DuplicatePayload | null | undefined): Duplic
 	return out
 }
 
-export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCreated }: Props) {
+export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery = '', onClose, onCreated }: Props) {
 	const { confirm, dialog: confirmDialog } = useConfirmDialog()
 	const [query, setQuery] = useState('')
 	const [patient, setPatient] = useState<PatientSearchHit | null>(null)
@@ -99,18 +112,19 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 		setError(null)
 		setSuccess(null)
 		setPatient(null)
-		setQuery('')
 		setHits([])
 		setDupes(null)
 		setForceCreate(false)
-		setFirstName('')
-		setMobile('')
 		setNotes('')
+		const prefill = splitSearchQuery(initialQuery)
+		setQuery(prefill.query)
+		setFirstName(prefill.firstName)
+		setMobile(prefill.mobile)
 		setDate(defaultDate || todayISO())
 		setTime(walkIn ? new Date().toTimeString().slice(0, 8) : '09:00:00')
 		if (clinics?.length && !clinic) setClinic(clinics[0].name)
 		if (doctors?.length && !doctor) setDoctor(doctors[0].name)
-	}, [open, defaultDate, walkIn])
+	}, [open, defaultDate, walkIn, initialQuery])
 
 	useEffect(() => {
 		const t = types?.find((x) => x.name === consultationType)
@@ -305,6 +319,10 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, onClose, onCre
 										</li>
 									))}
 								</ul>
+							) : query.trim() ? (
+								<p className="mt-2 text-sm text-ink/55">
+									No match in the register. Fill the fields below to create the patient and continue.
+								</p>
 							) : null}
 							<div className="mt-3 grid gap-2 sm:grid-cols-2">
 								<input

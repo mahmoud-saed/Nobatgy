@@ -5,6 +5,7 @@ import { AppointmentDetailPage, AppointmentsPage } from '@/features/appointments
 import { ClinicalNotePage, PrescriptionPage, TimelinePage } from '@/features/clinical'
 import { ConsultationWorkspace, DoctorPage } from '@/features/doctor'
 import { WhatsAppLogPage } from '@/features/messaging'
+import { InsurancePage } from '@/features/insurance'
 import { PatientDetailPage, PatientPortalPage, PatientsPage } from '@/features/patients'
 import { ReceptionPage } from '@/features/reception'
 import { HomePage } from '@/pages/HomePage'
@@ -68,6 +69,14 @@ export function AppRoutes() {
 					element={
 						<RoleGate area="patients">
 							<TimelinePage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="insurance"
+					element={
+						<RoleGate area="insurance">
+							<InsurancePage />
 						</RoleGate>
 					}
 				/>

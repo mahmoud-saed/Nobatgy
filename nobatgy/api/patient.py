@@ -191,6 +191,9 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 			"family_account",
 			"has_insurance",
 			"insurance_provider",
+			"insurance_coverage_type",
+			"insurance_coverage_percent",
+			"insurance_coverage_amount",
 		],
 		as_dict=True,
 	)

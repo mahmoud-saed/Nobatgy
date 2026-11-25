@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { EmptyState, ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { Modal } from '@/components/ui/Modal'
 import { errMessage, unwrapMessage, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
@@ -52,6 +52,7 @@ function formatUpdated(value?: string) {
 
 export function PatientsPage() {
 	const [query, setQuery] = useState('')
+	const navigate = useNavigate()
 	const [filter, setFilter] = useState<FilterKey>('all')
 	const [hits, setHits] = useState<PatientSearchHit[] | null>(null)
 	const [searchError, setSearchError] = useState<string | null>(null)
@@ -171,7 +172,7 @@ export function PatientsPage() {
 			setFirstName('')
 			setMobile('')
 			await mutate()
-			if (name) window.location.href = `/frontend/patients/${name}`
+			if (name) navigate(`/patients/${name}`)
 		} catch (e) {
 			setCreateError(errMessage(e))
 		} finally {

@@ -71,6 +71,9 @@ def _apply_queue_status(doc, queue_status: str) -> None:
 
 	if queue_status == "Inside":
 		_ensure_single_inside(doc)
+		# Clinic rule: patient pays at the desk before entering the doctor session
+		if (doc.payment_status or "Unpaid") != "Paid":
+			frappe.throw(_("Collect payment before starting the session"))
 
 	doc.queue_status = queue_status
 	now = now_datetime()
@@ -266,7 +269,11 @@ def update_appointment_payment(
 @frappe.whitelist()
 def set_payment_status(appointment: str, payment_status: str) -> dict:
 	"""Compat wrapper — prefer update_appointment_payment for rich updates."""
-	return update_appointment_payment(appointment=appointment, payment_status=payment_status)
+	# Clearing payment on mistake: reset amount_paid so sync does not snap back to Paid
+	kwargs: dict = {"appointment": appointment, "payment_status": payment_status}
+	if payment_status == "Unpaid":
+		kwargs["amount_paid"] = 0
+	return update_appointment_payment(**kwargs)
 
 
 def _ensure_single_inside(doc) -> None:

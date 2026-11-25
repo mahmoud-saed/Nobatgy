@@ -9,10 +9,12 @@ import {
 	IconMenu,
 	IconMessage,
 	IconStethoscope,
+	IconShield,
 	IconUsers,
 } from '@/components/ui/Icons'
 import { useFrappeAuth } from '@/lib/frappe'
 import { useSession, type NavArea } from '@/lib/session'
+import { spaPath } from '@/lib/spa'
 
 type NavItem = {
 	to: string
@@ -27,6 +29,7 @@ function iconFor(label: string, area: NavArea): NavItem['icon'] {
 	if (label === 'Consulting') return IconStethoscope
 	if (label === 'Reception') return IconBuilding
 	if (area === 'patients') return IconUsers
+	if (area === 'insurance') return IconShield
 	if (area === 'appointments') return IconCalendar
 	if (area === 'messaging') return IconMessage
 	if (area === 'my') return IconClipboard
@@ -84,6 +87,8 @@ function buildNavItems(args: {
 
 	if (canAccess('patients'))
 		items.push({ to: '/patients', label: 'Patients', area: 'patients', icon: iconFor('Patients', 'patients') })
+	if (canAccess('insurance'))
+		items.push({ to: '/insurance', label: 'Insurance', area: 'insurance', icon: iconFor('Insurance', 'insurance') })
 	if (canAccess('appointments'))
 		items.push({
 			to: '/appointments',
@@ -182,8 +187,7 @@ export function AppShell() {
 
 	function doLogout() {
 		void logout().then(() => {
-			const home = window.location.port === '8080' ? '/doctor' : '/frontend'
-			window.location.href = `/login?redirect-to=${encodeURIComponent(home)}`
+			window.location.href = `/login?redirect-to=${encodeURIComponent(spaPath(brandHome))}`
 		})
 	}
 

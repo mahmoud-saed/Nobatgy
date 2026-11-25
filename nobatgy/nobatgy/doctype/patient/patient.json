@@ -38,6 +38,9 @@
   "insurance_policy_number",
   "insurance_member_id",
   "insurance_card",
+  "insurance_coverage_type",
+  "insurance_coverage_percent",
+  "insurance_coverage_amount",
   "insurance_notes",
   "section_notes",
   "medical_history_summary"
@@ -256,6 +259,31 @@
   },
   {
    "depends_on": "eval:doc.has_insurance",
+   "default": "Percent",
+   "fieldname": "insurance_coverage_type",
+   "fieldtype": "Select",
+   "label": "Coverage Type",
+   "options": "Percent\nFixed Amount",
+   "description": "How much of the visit total the insurer covers."
+  },
+  {
+   "depends_on": "eval:doc.has_insurance && doc.insurance_coverage_type=='Percent'",
+   "default": "80",
+   "fieldname": "insurance_coverage_percent",
+   "fieldtype": "Percent",
+   "label": "Coverage %",
+   "description": "Share of the visit total paid by insurance (e.g. 80)."
+  },
+  {
+   "depends_on": "eval:doc.has_insurance && doc.insurance_coverage_type=='Fixed Amount'",
+   "default": "0",
+   "fieldname": "insurance_coverage_amount",
+   "fieldtype": "Currency",
+   "label": "Coverage Amount",
+   "description": "Fixed amount the insurer pays toward each visit."
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
    "fieldname": "insurance_notes",
    "fieldtype": "Small Text",
    "label": "Insurance Notes"
@@ -273,7 +301,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-11-10 14:30:00.000000",
+ "modified": "2026-11-25 16:20:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Patient",

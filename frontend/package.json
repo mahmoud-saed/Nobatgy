@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build --base=/assets/nobatgy/frontend/ && yarn copy-html-entry",
+    "build:frappe": "yarn build && cd ../../.. && bench --site nobatgy.localhost clear-website-cache",
     "lint": "oxlint",
     "preview": "vite preview",
-    "copy-html-entry": "cp ../nobatgy/public/frontend/index.html ../nobatgy/www/frontend.html"
+    "copy-html-entry": "node ./scripts/copy-html-entry.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

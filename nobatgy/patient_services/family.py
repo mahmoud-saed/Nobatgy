@@ -163,6 +163,8 @@ def list_family_members(patient: str) -> list[dict[str, Any]]:
 	if not family:
 		return []
 
+	family_title = frappe.db.get_value("Family Account", family, "family_title") or family
+
 	members = frappe.get_all(
 		"Family Member",
 		filters={"parent": family, "parenttype": "Family Account"},
@@ -171,13 +173,21 @@ def list_family_members(patient: str) -> list[dict[str, Any]]:
 	)
 	out: list[dict[str, Any]] = []
 	for row in members:
-		name = frappe.db.get_value("Patient", row.patient, "patient_name") or row.patient
+		info = frappe.db.get_value(
+			"Patient",
+			row.patient,
+			["patient_name", "mobile"],
+			as_dict=True,
+		) or {}
 		out.append(
 			{
 				"patient": row.patient,
-				"patient_name": name,
+				"patient_name": info.get("patient_name") or row.patient,
+				"mobile": info.get("mobile"),
 				"relationship": row.relationship,
 				"is_self": row.patient == patient,
+				"family": family,
+				"family_title": family_title,
 			}
 		)
 	return out

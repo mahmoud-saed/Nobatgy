@@ -1,16 +1,25 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { SoftBadge } from '@/components/ui/Badge'
+import { IconHeartbeat, IconIdCard, IconPhone, IconShield, IconUser } from '@/components/ui/Icons'
 import { EmptyState, ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { Modal } from '@/components/ui/Modal'
 import { errMessage, unwrapMessage, useFrappeGetDoc, useFrappePostCall, useFrappeUpdateDoc } from '@/lib/frappe'
-import { copyText } from '@/lib/format'
+import { copyText, egp } from '@/lib/format'
+import { coverageBadgeText, splitInsuranceCoverage } from '@/lib/insurance'
 import type { FamilyMember } from '@/lib/types'
+
+type PatientPhone = {
+	phone?: string
+	phone_type?: string
+	is_primary?: number
+}
 
 type PatientDoc = {
 	name: string
 	patient_name?: string
 	first_name?: string
+	middle_name?: string
 	last_name?: string
 	mobile?: string
 	email?: string
@@ -18,14 +27,67 @@ type PatientDoc = {
 	dob?: string
 	clinic?: string
 	status?: string
+	blood_group?: string
+	marital_status?: string
+	governorate?: string
+	preferred_language?: string
 	whatsapp_consent?: number
 	has_insurance?: number
 	insurance_provider?: string
 	insurance_policy_number?: string
 	insurance_member_id?: string
 	insurance_notes?: string
+	insurance_coverage_type?: string
+	insurance_coverage_percent?: number
+	insurance_coverage_amount?: number
 	family_account?: string
 	medical_history_summary?: string
+	phones?: PatientPhone[]
+}
+
+function ProfileSection({
+	title,
+	icon,
+	action,
+	children,
+}: {
+	title: string
+	icon: ReactNode
+	action?: ReactNode
+	children: ReactNode
+}) {
+	return (
+		<div className="overflow-hidden rounded-xl border border-surface-line">
+			<div className="flex items-center justify-between gap-2 border-b border-surface-line bg-surface-muted/70 px-4 py-2.5">
+				<div className="flex items-center gap-2 text-brand">
+					<span className="opacity-80">{icon}</span>
+					<h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+				</div>
+				{action}
+			</div>
+			<div className="p-4">{children}</div>
+		</div>
+	)
+}
+
+function ageFromDob(dob?: string) {
+	if (!dob) return null
+	const d = new Date(`${dob}T00:00:00`)
+	if (Number.isNaN(d.getTime())) return null
+	const now = new Date()
+	let age = now.getFullYear() - d.getFullYear()
+	const m = now.getMonth() - d.getMonth()
+	if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age -= 1
+	return age >= 0 ? age : null
+}
+
+function Field({ label, value }: { label: string; value?: string | number | null }) {
+	return (
+		<div>
+			<dt className="nb-label">{label}</dt>
+			<dd className="mt-0.5 text-sm text-ink">{value || '—'}</dd>
+		</div>
+	)
 }
 
 export function PatientDetailPage() {
@@ -41,6 +103,7 @@ export function PatientDetailPage() {
 
 	const [family, setFamily] = useState<FamilyMember[] | null>(null)
 	const [familyId, setFamilyId] = useState<string | null>(null)
+	const [familyLoading, setFamilyLoading] = useState(false)
 	const [msg, setMsg] = useState<string | null>(null)
 	const [err, setErr] = useState<string | null>(null)
 	const [edit, setEdit] = useState(false)
@@ -51,19 +114,35 @@ export function PatientDetailPage() {
 
 	async function loadFamily() {
 		if (!patientId) return
+		setFamilyLoading(true)
+		setErr(null)
 		try {
 			const rows = unwrapMessage<FamilyMember[]>(await getFamily({ patient: patientId })) || []
 			setFamily(rows)
 			if (data?.family_account) setFamilyId(data.family_account)
 		} catch (e) {
 			setErr(errMessage(e))
+		} finally {
+			setFamilyLoading(false)
 		}
 	}
+
+	useEffect(() => {
+		if (patientId) void loadFamily()
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [patientId, data?.family_account])
 
 	async function saveProfile() {
 		setErr(null)
 		try {
-			await updateDoc('Patient', patientId, draft)
+			await updateDoc('Patient', patientId, {
+				...draft,
+				has_insurance: draft.insurance_provider || draft.has_insurance ? 1 : 0,
+				insurance_coverage_percent:
+					draft.insurance_coverage_type === 'Fixed Amount' ? 0 : Number(draft.insurance_coverage_percent) || 0,
+				insurance_coverage_amount:
+					draft.insurance_coverage_type === 'Fixed Amount' ? Number(draft.insurance_coverage_amount) || 0 : 0,
+			})
 			setEdit(false)
 			await mutate()
 			setMsg('Patient updated')
@@ -110,10 +189,15 @@ export function PatientDetailPage() {
 	if (error) return <ErrorBlock message={errMessage(error)} />
 	if (!data) return <EmptyState title="Patient not found" />
 
+	const age = ageFromDob(data.dob)
+	const phones = data.phones || []
+	const insuredLabel = coverageBadgeText(data)
+	const visitSplit = splitInsuranceCoverage(300, data)
+
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Patient profile"
+				eyebrow="Patient chart"
 				title={data.patient_name || data.name}
 				subtitle={`${data.mobile || 'No mobile'} · ${data.name}`}
 				actions={
@@ -130,10 +214,20 @@ export function PatientDetailPage() {
 									last_name: data.last_name,
 									mobile: data.mobile,
 									email: data.email,
+									sex: data.sex,
+									dob: data.dob,
+									blood_group: data.blood_group,
+									marital_status: data.marital_status,
+									governorate: data.governorate,
+									preferred_language: data.preferred_language,
 									insurance_provider: data.insurance_provider,
 									insurance_policy_number: data.insurance_policy_number,
 									insurance_member_id: data.insurance_member_id,
 									insurance_notes: data.insurance_notes,
+									insurance_coverage_type: data.insurance_coverage_type || 'Percent',
+									insurance_coverage_percent: data.insurance_coverage_percent ?? 80,
+									insurance_coverage_amount: data.insurance_coverage_amount ?? 0,
+									has_insurance: data.has_insurance,
 									whatsapp_consent: data.whatsapp_consent,
 									medical_history_summary: data.medical_history_summary,
 								})
@@ -142,6 +236,9 @@ export function PatientDetailPage() {
 						>
 							Edit
 						</button>
+						<Link className="nb-btn-ghost" to={`/insurance?patient=${data.name}`}>
+							Insurance
+						</Link>
 						<button type="button" className="nb-btn-accent" onClick={() => void onUploadLink()}>
 							Copy upload link
 						</button>
@@ -161,46 +258,136 @@ export function PatientDetailPage() {
 			/>
 
 			{msg ? <div className="mb-3 nb-alert-success">{msg}</div> : null}
-			{err ? <div className="mb-3"><ErrorBlock message={err} /></div> : null}
+			{err ? (
+				<div className="mb-3">
+					<ErrorBlock message={err} />
+				</div>
+			) : null}
 
 			<div className="grid gap-4 lg:grid-cols-3">
-				<section className="nb-panel space-y-3 p-4 lg:col-span-2">
+				<section className="nb-panel space-y-4 p-5 lg:col-span-2">
 					<div className="flex flex-wrap gap-2">
 						<SoftBadge>{data.status || 'Active'}</SoftBadge>
-						{data.whatsapp_consent ? <SoftBadge tone="accent">WhatsApp OK</SoftBadge> : null}
-						{data.has_insurance ? <SoftBadge tone="muted">Insured</SoftBadge> : null}
+						{age != null ? <SoftBadge tone="muted">{age} years</SoftBadge> : null}
+						{data.whatsapp_consent ? <SoftBadge tone="accent">WhatsApp consent</SoftBadge> : null}
+						{insuredLabel ? <SoftBadge tone="muted">{insuredLabel}</SoftBadge> : null}
 					</div>
-					<dl className="grid gap-3 sm:grid-cols-2 text-sm">
-						<div>
-							<dt className="nb-label">Clinic</dt>
-							<dd>{data.clinic || '—'}</dd>
-						</div>
-						<div>
-							<dt className="nb-label">Sex / DOB</dt>
-							<dd>
-								{data.sex || '—'} · {data.dob || '—'}
-							</dd>
-						</div>
-						<div>
-							<dt className="nb-label">Email</dt>
-							<dd>{data.email || '—'}</dd>
-						</div>
-						<div className="sm:col-span-2">
-							<dt className="nb-label">Insurance</dt>
-							<dd>
-								{data.insurance_provider || 'None'}
-								{data.insurance_policy_number ? ` · ${data.insurance_policy_number}` : ''}
-								{data.insurance_member_id ? ` · ${data.insurance_member_id}` : ''}
-							</dd>
-						</div>
-						<div className="sm:col-span-2">
-							<dt className="nb-label">History summary</dt>
-							<dd className="whitespace-pre-wrap text-ink/80">{data.medical_history_summary || '—'}</dd>
-						</div>
-					</dl>
+
+					<ProfileSection title="Medical history" icon={<IconHeartbeat size={16} />}>
+						<p className="whitespace-pre-wrap text-sm leading-relaxed text-ink/90">
+							{data.medical_history_summary || 'No history recorded yet.'}
+						</p>
+					</ProfileSection>
+
+					<ProfileSection title="Contact" icon={<IconPhone size={16} />}>
+						<dl className="grid gap-3 sm:grid-cols-2">
+							<Field label="Primary mobile" value={data.mobile} />
+							<Field label="Email" value={data.email} />
+							<div className="sm:col-span-2">
+								<dt className="nb-label">Additional phones</dt>
+								<dd className="mt-1">
+									{phones.length === 0 ? (
+										<span className="text-sm text-ink/55">No additional numbers</span>
+									) : (
+										<ul className="space-y-1">
+											{phones.map((p, i) => (
+												<li key={`${p.phone}-${i}`} className="text-sm text-ink">
+													{p.phone}
+													{p.phone_type ? ` · ${p.phone_type}` : ''}
+													{p.is_primary ? ' · Primary' : ''}
+												</li>
+											))}
+										</ul>
+									)}
+								</dd>
+							</div>
+						</dl>
+					</ProfileSection>
+
+					<ProfileSection title="Personal details" icon={<IconUser size={16} />}>
+						<dl className="grid gap-3 sm:grid-cols-2">
+							<Field label="First name" value={data.first_name} />
+							<Field label="Middle name" value={data.middle_name} />
+							<Field label="Last name" value={data.last_name} />
+							<Field label="Full name" value={data.patient_name} />
+							<Field label="Sex" value={data.sex} />
+							<Field
+								label="Date of birth"
+								value={data.dob ? `${data.dob}${age != null ? ` (${age}y)` : ''}` : null}
+							/>
+							<Field label="Blood group" value={data.blood_group} />
+							<Field label="Marital status" value={data.marital_status} />
+							<Field label="Governorate" value={data.governorate} />
+							<Field label="Preferred language" value={data.preferred_language} />
+							<Field label="Primary clinic" value={data.clinic} />
+						</dl>
+					</ProfileSection>
+
+					<ProfileSection
+						title="Insurance"
+						icon={<IconShield size={16} />}
+						action={
+							<Link className="text-xs font-semibold text-accent hover:underline" to={`/insurance?patient=${data.name}`}>
+								Manage
+							</Link>
+						}
+					>
+						{data.has_insurance ? (
+							<div className="space-y-4">
+								<dl className="grid gap-3 sm:grid-cols-2">
+									<Field label="Provider" value={data.insurance_provider || 'Yes'} />
+									<Field label="Policy number" value={data.insurance_policy_number} />
+									<Field label="Member ID" value={data.insurance_member_id} />
+									<Field
+										label="Coverage rule"
+										value={
+											data.insurance_coverage_type === 'Fixed Amount'
+												? `Fixed ${egp(data.insurance_coverage_amount)}`
+												: `${data.insurance_coverage_percent ?? 0}% of visit`
+										}
+									/>
+									<div className="sm:col-span-2">
+										<Field label="Coverage notes" value={data.insurance_notes} />
+									</div>
+								</dl>
+								<div className="rounded-lg border border-surface-line bg-surface-muted/40 p-3">
+									<div className="mb-1 flex items-center justify-between gap-2 text-xs text-ink/55">
+										<span className="inline-flex items-center gap-1">
+											<IconIdCard size={14} />
+											Of a {egp(300)} visit
+										</span>
+										<span>{visitSplit.label}</span>
+									</div>
+									<div className="mb-2 h-2.5 overflow-hidden rounded-full bg-paper">
+										<div
+											className="h-full rounded-full bg-success"
+											style={{ width: `${Math.min(100, visitSplit.coveredPct)}%` }}
+										/>
+									</div>
+									<div className="grid gap-2 text-sm sm:grid-cols-2">
+										<div>
+											<p className="nb-label">Insurance covers</p>
+											<p className="tabular font-semibold text-success">{egp(visitSplit.covered)}</p>
+										</div>
+										<div>
+											<p className="nb-label">Patient pays</p>
+											<p className="tabular font-semibold">{egp(visitSplit.patientPays)}</p>
+										</div>
+									</div>
+								</div>
+							</div>
+						) : (
+							<p className="text-sm text-ink/55">
+								No insurance on file.{' '}
+								<Link className="font-semibold text-accent hover:underline" to={`/insurance?patient=${data.name}`}>
+									Add coverage
+								</Link>
+							</p>
+						)}
+					</ProfileSection>
 				</section>
 
-				<section className="nb-panel p-4">
+				<section className="nb-panel p-5">
 					<div className="mb-3 flex items-center justify-between gap-2">
 						<h2 className="font-semibold text-brand">Family</h2>
 						<button type="button" className="nb-btn-ghost !py-1 text-xs" onClick={() => void loadFamily()}>
@@ -209,7 +396,10 @@ export function PatientDetailPage() {
 					</div>
 					{data.family_account || familyId ? (
 						<>
-							<p className="mb-2 text-xs text-ink/55">Account: {data.family_account || familyId}</p>
+							<p className="mb-1 text-sm font-medium text-brand-deep">
+								{(family || []).find((m) => m.family_title)?.family_title || 'Family account'}
+							</p>
+							<p className="mb-3 text-xs text-ink/55">ID: {data.family_account || familyId}</p>
 							<button type="button" className="nb-btn-primary mb-3 w-full" onClick={() => setAddMemberOpen(true)}>
 								Add member
 							</button>
@@ -219,16 +409,24 @@ export function PatientDetailPage() {
 							Create family account
 						</button>
 					)}
-					{(family || []).length === 0 ? <p className="text-sm text-ink/45">Load family to see members.</p> : null}
+					{familyLoading ? <p className="text-sm text-ink/45">Loading family…</p> : null}
+					{!familyLoading && (family || []).length === 0 ? (
+						<p className="text-sm text-ink/45">No family members linked yet. Click Refresh or Add member.</p>
+					) : null}
 					<ul className="space-y-2">
 						{(family || []).map((m) => (
-							<li key={m.patient} className="flex items-center justify-between gap-2 rounded-lg border border-surface-line px-2 py-1.5 text-sm">
+							<li
+								key={m.patient}
+								className="flex items-center justify-between gap-2 rounded-lg border border-surface-line px-2 py-1.5 text-sm"
+							>
 								<div>
 									<Link className="font-medium text-brand-deep" to={`/patients/${m.patient}`}>
 										{m.patient_name || m.patient}
+										{m.is_self ? ' (you)' : ''}
 									</Link>
 									<p className="text-xs text-ink/55">
-										{m.relationship || '—'} · {m.mobile || ''}
+										{m.relationship || '—'}
+										{m.mobile ? ` · ${m.mobile}` : ''}
 									</p>
 								</div>
 								{(data.family_account || familyId) && m.patient !== patientId ? (
@@ -250,15 +448,151 @@ export function PatientDetailPage() {
 				</section>
 			</div>
 
-			<Modal open={edit} onClose={() => setEdit(false)} title="Edit patient" wide>
+			<Modal
+				open={edit}
+				onClose={() => setEdit(false)}
+				title="Edit patient"
+				wide
+				footer={
+					<div className="flex justify-end gap-2">
+						<button type="button" className="nb-btn-ghost" onClick={() => setEdit(false)}>
+							Cancel
+						</button>
+						<button type="button" className="nb-btn-accent" disabled={saving} onClick={() => void saveProfile()}>
+							{saving ? 'Saving…' : 'Save'}
+						</button>
+					</div>
+				}
+			>
 				<div className="grid gap-3 sm:grid-cols-2">
-					<input className="nb-input" placeholder="First name" value={draft.first_name || ''} onChange={(e) => setDraft({ ...draft, first_name: e.target.value })} />
-					<input className="nb-input" placeholder="Last name" value={draft.last_name || ''} onChange={(e) => setDraft({ ...draft, last_name: e.target.value })} />
-					<input className="nb-input" placeholder="Mobile" value={draft.mobile || ''} onChange={(e) => setDraft({ ...draft, mobile: e.target.value })} />
-					<input className="nb-input" placeholder="Email" value={draft.email || ''} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
-					<input className="nb-input" placeholder="Insurance provider" value={draft.insurance_provider || ''} onChange={(e) => setDraft({ ...draft, insurance_provider: e.target.value })} />
-					<input className="nb-input" placeholder="Policy number" value={draft.insurance_policy_number || ''} onChange={(e) => setDraft({ ...draft, insurance_policy_number: e.target.value })} />
-					<textarea className="nb-input sm:col-span-2 min-h-[100px]" placeholder="Medical history summary" value={draft.medical_history_summary || ''} onChange={(e) => setDraft({ ...draft, medical_history_summary: e.target.value })} />
+					<input
+						className="nb-input"
+						placeholder="First name"
+						value={draft.first_name || ''}
+						onChange={(e) => setDraft({ ...draft, first_name: e.target.value })}
+					/>
+					<input
+						className="nb-input"
+						placeholder="Last name"
+						value={draft.last_name || ''}
+						onChange={(e) => setDraft({ ...draft, last_name: e.target.value })}
+					/>
+					<input
+						className="nb-input"
+						placeholder="Mobile"
+						value={draft.mobile || ''}
+						onChange={(e) => setDraft({ ...draft, mobile: e.target.value })}
+					/>
+					<input
+						className="nb-input"
+						placeholder="Email"
+						value={draft.email || ''}
+						onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+					/>
+					<select className="nb-input" value={draft.sex || ''} onChange={(e) => setDraft({ ...draft, sex: e.target.value })}>
+						<option value="">Sex</option>
+						<option value="Male">Male</option>
+						<option value="Female">Female</option>
+						<option value="Other">Other</option>
+					</select>
+					<input
+						className="nb-input"
+						type="date"
+						value={draft.dob || ''}
+						onChange={(e) => setDraft({ ...draft, dob: e.target.value })}
+					/>
+					<select
+						className="nb-input"
+						value={draft.blood_group || ''}
+						onChange={(e) => setDraft({ ...draft, blood_group: e.target.value })}
+					>
+						<option value="">Blood group</option>
+						{['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'].map((g) => (
+							<option key={g} value={g}>
+								{g}
+							</option>
+						))}
+					</select>
+					<select
+						className="nb-input"
+						value={draft.marital_status || ''}
+						onChange={(e) => setDraft({ ...draft, marital_status: e.target.value })}
+					>
+						<option value="">Marital status</option>
+						{['Single', 'Married', 'Divorced', 'Widowed', 'Other'].map((g) => (
+							<option key={g} value={g}>
+								{g}
+							</option>
+						))}
+					</select>
+					<input
+						className="nb-input"
+						placeholder="Governorate"
+						value={draft.governorate || ''}
+						onChange={(e) => setDraft({ ...draft, governorate: e.target.value })}
+					/>
+					<select
+						className="nb-input"
+						value={draft.preferred_language || ''}
+						onChange={(e) => setDraft({ ...draft, preferred_language: e.target.value })}
+					>
+						<option value="">Language</option>
+						<option value="Arabic">Arabic</option>
+						<option value="English">English</option>
+						<option value="Other">Other</option>
+					</select>
+					<input
+						className="nb-input"
+						placeholder="Insurance provider"
+						value={draft.insurance_provider || ''}
+						onChange={(e) => setDraft({ ...draft, insurance_provider: e.target.value, has_insurance: 1 })}
+					/>
+					<input
+						className="nb-input"
+						placeholder="Policy number"
+						value={draft.insurance_policy_number || ''}
+						onChange={(e) => setDraft({ ...draft, insurance_policy_number: e.target.value })}
+					/>
+					<input
+						className="nb-input"
+						placeholder="Member ID"
+						value={draft.insurance_member_id || ''}
+						onChange={(e) => setDraft({ ...draft, insurance_member_id: e.target.value })}
+					/>
+					<select
+						className="nb-input"
+						value={draft.insurance_coverage_type || 'Percent'}
+						onChange={(e) => setDraft({ ...draft, insurance_coverage_type: e.target.value })}
+					>
+						<option value="Percent">Coverage: percent of visit</option>
+						<option value="Fixed Amount">Coverage: fixed amount</option>
+					</select>
+					{draft.insurance_coverage_type === 'Fixed Amount' ? (
+						<input
+							className="nb-input tabular"
+							type="number"
+							min={0}
+							placeholder="Coverage amount (EGP)"
+							value={draft.insurance_coverage_amount ?? ''}
+							onChange={(e) => setDraft({ ...draft, insurance_coverage_amount: Number(e.target.value) })}
+						/>
+					) : (
+						<input
+							className="nb-input tabular"
+							type="number"
+							min={0}
+							max={100}
+							placeholder="Coverage %"
+							value={draft.insurance_coverage_percent ?? ''}
+							onChange={(e) => setDraft({ ...draft, insurance_coverage_percent: Number(e.target.value) })}
+						/>
+					)}
+					<textarea
+						className="nb-input min-h-[100px] sm:col-span-2"
+						placeholder="Medical history summary"
+						value={draft.medical_history_summary || ''}
+						onChange={(e) => setDraft({ ...draft, medical_history_summary: e.target.value })}
+					/>
 					<label className="flex items-center gap-2 text-sm sm:col-span-2">
 						<input
 							type="checkbox"
@@ -268,19 +602,21 @@ export function PatientDetailPage() {
 						WhatsApp consent
 					</label>
 				</div>
-				<div className="mt-4 flex justify-end gap-2">
-					<button type="button" className="nb-btn-ghost" onClick={() => setEdit(false)}>
-						Cancel
-					</button>
-					<button type="button" className="nb-btn-accent" disabled={saving} onClick={() => void saveProfile()}>
-						{saving ? 'Saving…' : 'Save'}
-					</button>
-				</div>
 			</Modal>
 
 			<Modal open={addMemberOpen} onClose={() => setAddMemberOpen(false)} title="Add family member">
-				<input className="nb-input mb-2" placeholder="Patient ID" value={memberPatient} onChange={(e) => setMemberPatient(e.target.value)} />
-				<input className="nb-input mb-3" placeholder="Relationship" value={relationship} onChange={(e) => setRelationship(e.target.value)} />
+				<input
+					className="nb-input mb-2"
+					placeholder="Patient ID"
+					value={memberPatient}
+					onChange={(e) => setMemberPatient(e.target.value)}
+				/>
+				<input
+					className="nb-input mb-3"
+					placeholder="Relationship"
+					value={relationship}
+					onChange={(e) => setRelationship(e.target.value)}
+				/>
 				<button
 					type="button"
 					className="nb-btn-primary w-full"

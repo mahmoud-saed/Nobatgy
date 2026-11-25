@@ -184,43 +184,89 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 			"mobile": "01099990001",
 			"email": patient_user,
 			"dob": "1990-05-12",
+			"sex": "Male",
+			"blood_group": "O+",
+			"marital_status": "Married",
+			"governorate": "Cairo",
+			"preferred_language": "Arabic",
 			"history": "Seasonal allergic rhinitis; no chronic meds.",
+			"has_insurance": 1,
+			"insurance_provider": "MetLife Egypt",
+			"insurance_policy_number": "ML-44021",
+			"insurance_member_id": "OMF-1990",
+			"insurance_notes": "Copay 20% on labs.",
+			"insurance_coverage_type": "Percent",
+			"insurance_coverage_percent": 80,
 		},
 		{
 			"key": "waiting",
 			"first_name": "Mona",
 			"last_name": "Said",
 			"mobile": "01099990002",
-			"email": None,
+			"email": "mona.said@example.com",
 			"dob": "1985-11-03",
-			"history": "Gestational diabetes history (resolved).",
+			"sex": "Female",
+			"blood_group": "A+",
+			"marital_status": "Married",
+			"governorate": "Giza",
+			"preferred_language": "Arabic",
+			"history": "Gestational diabetes history (resolved). Prefers morning appointments.",
+			"has_insurance": 1,
+			"insurance_provider": "AXA Egypt",
+			"insurance_policy_number": "AX-88210",
+			"insurance_member_id": "MS-1985",
+			"insurance_coverage_type": "Percent",
+			"insurance_coverage_percent": 70,
 		},
 		{
 			"key": "inside",
 			"first_name": "Karim",
 			"last_name": "Adel",
 			"mobile": "01099990003",
-			"email": None,
+			"email": "karim.adel@example.com",
 			"dob": "1978-02-20",
-			"history": "Hypertension on amlodipine 5mg; occasional migraine.",
+			"sex": "Male",
+			"blood_group": "B+",
+			"marital_status": "Married",
+			"governorate": "Cairo",
+			"preferred_language": "Arabic",
+			"history": "Hypertension on amlodipine 5mg; occasional migraine. NKDA.",
+			"has_insurance": 0,
 		},
 		{
 			"key": "booked",
 			"first_name": "Hana",
 			"last_name": "Youssef",
 			"mobile": "01099990004",
-			"email": None,
+			"email": "hana.youssef@example.com",
 			"dob": "1995-08-14",
-			"history": None,
+			"sex": "Female",
+			"blood_group": "AB+",
+			"marital_status": "Single",
+			"governorate": "Alexandria",
+			"preferred_language": "English",
+			"history": "No known chronic conditions. Last check-up 2025.",
+			"has_insurance": 1,
+			"insurance_provider": "Allianz",
+			"insurance_policy_number": "AL-11990",
+			"insurance_member_id": "HY-1995",
+			"insurance_coverage_type": "Fixed Amount",
+			"insurance_coverage_amount": 200,
 		},
 		{
 			"key": "done",
 			"first_name": "Yara",
 			"last_name": "Nabil",
 			"mobile": "01099990005",
-			"email": None,
+			"email": "yara.nabil@example.com",
 			"dob": "2001-01-30",
-			"history": "Asthma — inhaler PRN.",
+			"sex": "Female",
+			"blood_group": "O-",
+			"marital_status": "Single",
+			"governorate": "Cairo",
+			"preferred_language": "Arabic",
+			"history": "Asthma — inhaler PRN. Avoid NSAIDs.",
+			"has_insurance": 0,
 		},
 	]
 	out: dict[str, str] = {}
@@ -236,23 +282,200 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 			"mobile": spec["mobile"],
 			"email": spec["email"],
 			"clinic": clinic,
-			"sex": "Male" if spec["key"] in ("portal", "inside") else "Female",
+			"sex": spec["sex"],
 			"status": "Active",
 			"whatsapp_consent": 1,
 			"dob": spec.get("dob"),
+			"blood_group": spec.get("blood_group"),
+			"marital_status": spec.get("marital_status"),
+			"governorate": spec.get("governorate"),
+			"preferred_language": spec.get("preferred_language") or "Arabic",
 			"medical_history_summary": spec.get("history"),
+			"has_insurance": 1 if spec.get("has_insurance") else 0,
+			"insurance_provider": spec.get("insurance_provider"),
+			"insurance_policy_number": spec.get("insurance_policy_number"),
+			"insurance_member_id": spec.get("insurance_member_id"),
+			"insurance_notes": spec.get("insurance_notes"),
+			"insurance_coverage_type": spec.get("insurance_coverage_type") or "Percent",
+			"insurance_coverage_percent": spec.get("insurance_coverage_percent") or 0,
+			"insurance_coverage_amount": spec.get("insurance_coverage_amount") or 0,
 		}
 		if existing:
 			doc = frappe.get_doc("Patient", existing)
 			doc.update(payload)
+			if not doc.phones:
+				doc.append(
+					"phones",
+					{"phone": spec["mobile"], "phone_type": "Mobile", "is_primary": 1},
+				)
 			doc.save(ignore_permissions=True)
 			out[spec["key"]] = doc.name
 			continue
 
-		doc = frappe.get_doc({"doctype": "Patient", **payload})
+		doc = frappe.get_doc(
+			{
+				"doctype": "Patient",
+				**payload,
+				"phones": [{"phone": spec["mobile"], "phone_type": "Mobile", "is_primary": 1}],
+			}
+		)
 		doc.insert(ignore_permissions=True)
 		out[spec["key"]] = doc.name
+
+	# Enrich sparse walk-in style patients (e.g. PAT-0010 / asdfsa) so profile UI is testable
+	_enrich_sparse_patients(clinic)
+	_scrub_placeholder_copy()
 	return out
+
+
+def _realistic_history(first_name: str | None) -> str:
+	raw = (first_name or "").strip()
+	# Avoid echoing walk-in gibberish into clinical text
+	name = raw[:1].upper() + raw[1:] if raw.isalpha() and len(raw) >= 2 else "Patient"
+	return (
+		f"{name} reports no chronic illnesses. No known drug allergies (NKDA). "
+		"Last routine check-up within the past year. Prefers Arabic communication."
+	)
+
+
+def _scrub_placeholder_copy() -> None:
+	"""Replace leftover seed/placeholder wording so local data feels like a live clinic."""
+	for row in frappe.get_all(
+		"Patient Investigation",
+		fields=["name", "title", "notes"],
+		limit_page_length=200,
+	):
+		updates: dict[str, Any] = {}
+		title = row.title or ""
+		notes = row.notes or ""
+		if "(demo)" in title.lower():
+			updates["title"] = title.replace(" (demo)", "").replace("(demo)", "").strip()
+		if any(p in notes for p in ("Seeded for", "manual test", "SPA ")):
+			updates["notes"] = "Clinic file on record."
+		if updates:
+			frappe.db.set_value("Patient Investigation", row.name, updates, update_modified=False)
+
+	for row in frappe.get_all("Prescription", fields=["name", "notes"], limit_page_length=200):
+		notes = row.notes or ""
+		if any(p in notes for p in ("Demo draft", "Seeded for")):
+			frappe.db.set_value(
+				"Prescription",
+				row.name,
+				"notes",
+				"Awaiting medicines from consultation.",
+				update_modified=False,
+			)
+
+	for row in frappe.get_all("Clinical Note", fields=["name", "diagnosis"], limit_page_length=200):
+		diagnosis = row.diagnosis or ""
+		if "(demo)" in diagnosis.lower():
+			frappe.db.set_value(
+				"Clinical Note",
+				row.name,
+				"diagnosis",
+				diagnosis.replace(" (demo)", "").replace("(demo)", "").strip(),
+				update_modified=False,
+			)
+
+	for row in frappe.get_all("Family Account", fields=["name", "family_title"], limit_page_length=50):
+		title = row.family_title or ""
+		if "(demo)" in title.lower():
+			frappe.db.set_value(
+				"Family Account",
+				row.name,
+				"family_title",
+				title.replace(" (demo)", "").replace("(demo)", "").strip(),
+				update_modified=False,
+			)
+
+
+def _enrich_sparse_patients(clinic: str) -> None:
+	"""Fill empty demographics on walk-in style patients with realistic clinic data."""
+	rows = frappe.get_all(
+		"Patient",
+		filters={"status": "Active"},
+		fields=[
+			"name",
+			"first_name",
+			"sex",
+			"dob",
+			"email",
+			"medical_history_summary",
+			"mobile",
+			"clinic",
+			"insurance_notes",
+			"insurance_provider",
+			"insurance_policy_number",
+			"insurance_member_id",
+			"blood_group",
+			"marital_status",
+			"governorate",
+			"preferred_language",
+			"has_insurance",
+		],
+		limit_page_length=100,
+	)
+	placeholder_history = (
+		"Demo backfill",
+		"Created for SPA",
+		"Seeded for local",
+		"SPA profile testing",
+	)
+	placeholder_notes = ("Seeded for local", "local UI testing")
+
+	for row in rows:
+		# Skip fully seeded demo mobiles
+		if str(row.mobile or "").startswith("0109999"):
+			continue
+
+		history = row.medical_history_summary or ""
+		notes = row.insurance_notes or ""
+		needs_history = (not history) or any(p in history for p in placeholder_history)
+		needs_notes = (not notes) or any(p in notes for p in placeholder_notes)
+		needs = (
+			not row.sex
+			or not row.dob
+			or not row.email
+			or needs_history
+			or needs_notes
+			or not row.clinic
+			or not row.blood_group
+		)
+		if not needs:
+			continue
+
+		slug = (row.first_name or "patient").lower().replace(" ", ".")
+		updates: dict[str, Any] = {
+			"whatsapp_consent": 1,
+			"blood_group": row.blood_group or "A+",
+			"marital_status": row.marital_status or "Single",
+			"governorate": row.governorate or "Cairo",
+			"preferred_language": row.preferred_language or "Arabic",
+		}
+		if not row.sex:
+			# Heuristic: common Arabic male first names
+			male_names = {"mohamed", "mohammed", "ahmed", "omar", "karim", "ali", "hassan", "youssef"}
+			updates["sex"] = "Male" if slug.split(".")[0] in male_names else "Female"
+		if not row.dob:
+			updates["dob"] = "1992-06-18"
+		if not row.email or "@demo.nobatgy.local" in (row.email or "") or row.email.endswith(".local"):
+			updates["email"] = f"{slug}@gmail.com"
+		if needs_history:
+			updates["medical_history_summary"] = _realistic_history(row.first_name)
+		if not row.clinic:
+			updates["clinic"] = clinic
+		if not row.has_insurance:
+			updates["has_insurance"] = 1
+		updates["insurance_provider"] = row.insurance_provider or "Misr Insurance"
+		updates["insurance_policy_number"] = row.insurance_policy_number or f"MI-{row.name[-4:]}"
+		updates["insurance_member_id"] = row.insurance_member_id or row.name
+		updates["insurance_coverage_type"] = "Percent"
+		updates["insurance_coverage_percent"] = 80
+		updates["insurance_coverage_amount"] = 0
+		if needs_notes:
+			updates["insurance_notes"] = "Outpatient coverage. 20% copay on investigations."
+
+		frappe.db.set_value("Patient", row.name, updates, update_modified=True)
 
 
 def _seed_today_board(clinic: str, doctor: str, ctype: str, patients: dict[str, str]) -> list[dict[str, str]]:
@@ -312,7 +535,7 @@ def _seed_today_board(clinic: str, doctor: str, ctype: str, patients: dict[str, 
 				"queue_status": "Booked",
 				"payment_status": payment,
 				"is_walk_in": walk_in,
-				"notes": f"Demo seed · {status}",
+				"notes": f"Today’s visit · {status}",
 			}
 		)
 		doc.insert(ignore_permissions=True)
@@ -346,7 +569,7 @@ def _seed_today_board(clinic: str, doctor: str, ctype: str, patients: dict[str, 
 				"note_status": "Draft",
 				"chief_complaint": "Headache for 2 days",
 				"examination": "Alert, afebrile",
-				"diagnosis": "Tension headache (demo)",
+				"diagnosis": "Tension-type headache",
 				"treatment_plan": "Rest, hydration, follow-up if worsens",
 			}
 		)
@@ -364,7 +587,7 @@ def _seed_today_board(clinic: str, doctor: str, ctype: str, patients: dict[str, 
 				"appointment": inside_appt["name"],
 				"prescription_date": today(),
 				"prescription_status": "Draft",
-				"notes": "Demo draft — add medicines from the board",
+				"notes": "Awaiting medicines from consultation.",
 			}
 		)
 		rx.insert(ignore_permissions=True)
@@ -378,11 +601,15 @@ def _seed_today_board(clinic: str, doctor: str, ctype: str, patients: dict[str, 
 def _seed_demo_investigations(clinic: str, patient: str) -> None:
 	"""A couple of files so Investigations / Timeline tabs aren't empty."""
 	specs = [
-		("CBC (demo)", "Laboratory", "Clinic"),
-		("Chest X-Ray (demo)", "Radiology", "Patient Upload"),
+		("Complete blood count", "Laboratory", "Clinic", "Routine pre-visit labs."),
+		("Chest X-ray", "Radiology", "Patient Upload", "Patient brought prior film."),
 	]
-	for title, category, source in specs:
+	for title, category, source, notes in specs:
 		if frappe.db.exists("Patient Investigation", {"patient": patient, "title": title}):
+			continue
+		# Also skip legacy demo titles
+		legacy = f"{title} (demo)" if "(demo)" not in title else None
+		if legacy and frappe.db.exists("Patient Investigation", {"patient": patient, "title": legacy}):
 			continue
 		frappe.get_doc(
 			{
@@ -394,7 +621,7 @@ def _seed_demo_investigations(clinic: str, patient: str) -> None:
 				"source": source,
 				"uploaded_on": now_datetime(),
 				"uploaded_by": frappe.session.user,
-				"notes": "Seeded for doctor workspace manual test",
+				"notes": notes,
 				"attach": "/files/smoke-xray.txt" if category == "Radiology" else "/private/files/cbc_smoke.png",
 			}
 		).insert(ignore_permissions=True)
@@ -414,7 +641,7 @@ def _seed_demo_family(patients: dict[str, str]) -> None:
 		try:
 			res = family_svc.create_family_for_patient(
 				inside,
-				family_title="Adel Family (demo)",
+				family_title="Adel Family",
 				relationship="Self",
 			)
 			family = res.get("family")

@@ -9,7 +9,17 @@ export default defineConfig({
 	server: {
 		port: 8080,
 		host: '0.0.0.0',
-		proxy: proxyOptions
+		strictPort: true,
+		proxy: proxyOptions,
+		headers: {
+			'Cache-Control': 'no-store, no-cache, must-revalidate',
+			Pragma: 'no-cache',
+		},
+		watch: {
+			// Docker/WSL volume mounts often miss native inotify events
+			usePolling: true,
+			interval: 800,
+		},
 	},
 	resolve: {
 		alias: {

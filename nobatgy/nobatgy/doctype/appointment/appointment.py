@@ -119,18 +119,19 @@ class Appointment(Document):
 		if status not in ("Unpaid", "Paid", "Partial"):
 			frappe.throw(_("Invalid payment status: {0}").format(status))
 
-		# Explicit shortcuts adjust amount; otherwise keep amount_paid and derive status.
-		if status == "Paid":
-			paid = due
-			self.amount_paid = due
-		elif status == "Unpaid" and paid <= 0:
+		# Explicit status shortcuts adjust amount; otherwise derive status from amount_paid.
+		if status == "Unpaid":
+			# Reception undo / mistake correction — always clear paid amount
 			paid = 0
 			self.amount_paid = 0
-
-		if status == "Paid" or (due > 0 and paid >= due):
+			self.payment_status = "Unpaid"
+		elif status == "Paid":
+			paid = due
+			self.amount_paid = due
 			self.payment_status = "Paid"
-			if due > 0:
-				self.amount_paid = due
+		elif due > 0 and paid >= due:
+			self.payment_status = "Paid"
+			self.amount_paid = due
 		elif paid <= 0:
 			self.payment_status = "Unpaid"
 			self.amount_paid = 0

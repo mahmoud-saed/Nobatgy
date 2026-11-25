@@ -14,22 +14,72 @@ export type KanbanColumn = {
 }
 
 export const FRONT_DESK_COLUMNS: KanbanColumn[] = [
-	{ id: 'arriving', title: 'Arriving soon', statuses: ['Booked'], dropStatus: 'Booked', dotClass: 'bg-queue-booked' },
-	{ id: 'waiting', title: 'Waiting', statuses: ['Waiting'], dropStatus: 'Waiting', dotClass: 'bg-queue-waiting' },
-	{ id: 'inside', title: 'In session', statuses: ['Inside'], dropStatus: 'Inside', dotClass: 'bg-queue-inside' },
-	{ id: 'done', title: 'Checkout', statuses: ['Done'], dropStatus: 'Done', dotClass: 'bg-queue-done' },
-	{ id: 'closed', title: 'Cancelled / No-show', statuses: ['Cancelled', 'No-show'], dropStatus: 'Cancelled', dotClass: 'bg-queue-closed' },
+	{
+		id: 'arriving',
+		title: 'Arriving soon',
+		statuses: ['Booked'],
+		dropStatus: 'Booked',
+		dotClass: 'bg-queue-booked',
+	},
+	{
+		id: 'waiting',
+		title: 'Waiting',
+		statuses: ['Waiting'],
+		dropStatus: 'Waiting',
+		dotClass: 'bg-queue-waiting',
+	},
+	{
+		id: 'inside',
+		title: 'In session',
+		statuses: ['Inside'],
+		dropStatus: 'Inside',
+		dotClass: 'bg-queue-inside',
+	},
+	{
+		id: 'done',
+		title: 'Checkout',
+		statuses: ['Done'],
+		dropStatus: 'Done',
+		dotClass: 'bg-queue-done',
+	},
+	{
+		id: 'closed',
+		title: 'Closed',
+		statuses: ['Cancelled', 'No-show'],
+		dropStatus: 'Cancelled',
+		dotClass: 'bg-queue-closed',
+	},
 ]
 
-export function columnIdsForBoard(showClosed: boolean, statusFilter: BoardStatusFilter): string[] {
+const MAIN_COLUMN_IDS = ['arriving', 'waiting', 'inside', 'done'] as const
+
+/** Active-lane columns only — Closed always renders on a second row. */
+export function columnIdsForBoard(_showClosed: boolean, statusFilter: BoardStatusFilter): string[] {
 	if (statusFilter === 'Booked') return ['arriving']
 	if (statusFilter === 'Waiting') return ['waiting']
 	if (statusFilter === 'Inside') return ['inside']
 	if (statusFilter === 'Done') return ['done']
-	if (statusFilter === 'closed') return ['closed']
+	if (statusFilter === 'closed') return []
+	return [...MAIN_COLUMN_IDS]
+}
+
+export function showClosedLane(showClosed: boolean, statusFilter: BoardStatusFilter): boolean {
+	if (statusFilter === 'closed') return true
+	if (statusFilter) return false
 	return showClosed
-		? ['arriving', 'waiting', 'inside', 'done', 'closed']
-		: ['arriving', 'waiting', 'inside', 'done']
+}
+
+function columnHint(colId: string): string | null {
+	if (colId === 'arriving') return 'Booked visits — check in when they arrive'
+	if (colId === 'waiting') return 'Pay at the desk before starting the doctor session'
+	if (colId === 'inside') return 'With the doctor now'
+	if (colId === 'done') return 'Visit finished — payment was taken before the session'
+	if (colId === 'closed') return 'Cancelled or no-show — not part of today’s live queue'
+	return null
+}
+
+function isPaid(row: ReceptionRow): boolean {
+	return String(row.payment_status || 'Unpaid') === 'Paid'
 }
 
 function initials(name?: string) {
@@ -82,6 +132,73 @@ function primaryAction(colId: string): { label: string; next: QueueStatus } | nu
 	if (colId === 'waiting') return { label: 'Start session', next: 'Inside' }
 	if (colId === 'inside') return { label: 'Finish visit', next: 'Done' }
 	return null
+}
+
+/** Payment CTAs for Arriving / Waiting — before the doctor session. */
+function PaymentActions({
+	row,
+	busy,
+	onOpenPayment,
+	onPayment,
+}: {
+	row: ReceptionRow
+	busy?: boolean
+	onOpenPayment?: (row: ReceptionRow) => void
+	onPayment?: (appointment: string, payment: string) => void
+}) {
+	if (isPaid(row)) {
+		return (
+			<div className="mt-2 space-y-1.5" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+				<p className="rounded-md bg-success/10 px-2 py-1.5 text-center text-[11px] font-medium text-success">
+					Paid — ready for doctor
+				</p>
+				{onPayment ? (
+					<button
+						type="button"
+						className="nb-btn-ghost w-full !py-1.5 text-[11px] text-warning-text"
+						disabled={busy}
+						onClick={() => onPayment(row.name, 'Unpaid')}
+					>
+						Undo payment
+					</button>
+				) : null}
+				{onOpenPayment ? (
+					<button
+						type="button"
+						className="nb-btn-ghost w-full !py-1 text-[10px] text-ink/50"
+						disabled={busy}
+						onClick={() => onOpenPayment(row)}
+					>
+						Edit payment…
+					</button>
+				) : null}
+			</div>
+		)
+	}
+	return (
+		<div className="mt-2 space-y-1.5" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+			{onOpenPayment ? (
+				<button
+					type="button"
+					className="nb-btn-primary w-full !py-1.5 text-[11px]"
+					disabled={busy}
+					onClick={() => onOpenPayment(row)}
+				>
+					Collect payment
+				</button>
+			) : null}
+			{onPayment ? (
+				<button
+					type="button"
+					className="nb-btn-ghost w-full !py-1.5 text-[11px]"
+					disabled={busy}
+					onClick={() => onPayment(row.name, 'Paid')}
+				>
+					Mark paid
+				</button>
+			) : null}
+		</div>
+	)
 }
 
 function CardMenu({
@@ -176,6 +293,19 @@ function CardMenu({
 							Mark paid
 						</button>
 					) : null}
+					{onPayment && row.payment_status === 'Paid' ? (
+						<button
+							type="button"
+							className={`${itemCls} text-warning-text`}
+							disabled={busy}
+							onClick={() => {
+								onPayment(row.name, 'Unpaid')
+								setOpen(false)
+							}}
+						>
+							Undo payment
+						</button>
+					) : null}
 					{onQueueLink ? (
 						<button
 							type="button"
@@ -249,6 +379,274 @@ type Props = {
 	extraActions?: (row: ReceptionRow) => ReactNode
 }
 
+function VisitCard({
+	row,
+	colId,
+	busy,
+	dragging,
+	setDragging,
+	setOverCol,
+	onMove,
+	onPayment,
+	onOpenPayment,
+	onEdit,
+	onPatient,
+	onQueueLink,
+	onResendWhatsApp,
+	extraActions,
+	compact,
+}: {
+	row: ReceptionRow
+	colId: string
+	busy?: boolean
+	dragging: string | null
+	setDragging: (id: string | null) => void
+	setOverCol: (id: string | null) => void
+	onMove: (appointment: string, next: QueueStatus) => Promise<void> | void
+	onPayment?: (appointment: string, payment: string) => void
+	onOpenPayment?: (row: ReceptionRow) => void
+	onEdit?: (row: ReceptionRow) => void
+	onPatient?: (row: ReceptionRow) => void
+	onQueueLink?: (appointment: string) => void
+	onResendWhatsApp?: (appointment: string) => void
+	extraActions?: (row: ReceptionRow) => ReactNode
+	compact?: boolean
+}) {
+	const wa = whatsappStatus(row)
+	const action = primaryAction(colId)
+
+	return (
+		<article
+			draggable={!busy}
+			onDragStart={(e) => {
+				e.dataTransfer.setData('text/appointment', row.name)
+				e.dataTransfer.effectAllowed = 'move'
+				setDragging(row.name)
+			}}
+			onDragEnd={() => {
+				setDragging(null)
+				setOverCol(null)
+			}}
+			className={`w-full min-w-0 rounded-lg border border-surface-line bg-paper px-2.5 py-2.5 shadow-soft transition duration-300 ease-out ${
+				dragging === row.name ? 'opacity-40' : 'hover:border-brand/20'
+			} cursor-grab active:cursor-grabbing ${compact ? 'max-w-[16rem] shrink-0' : ''}`}
+		>
+			<div className="flex items-start gap-2">
+				<div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand/10 text-[10px] font-bold text-brand">
+					{initials(row.patient_name)}
+				</div>
+				<div className="min-w-0 flex-1">
+					<div className="flex items-start justify-between gap-1">
+						<div className="min-w-0">
+							{onPatient ? (
+								<button
+									type="button"
+									className="block max-w-full truncate text-left text-xs font-semibold leading-tight text-ink hover:text-brand"
+									onClick={(e) => {
+										e.stopPropagation()
+										onPatient(row)
+									}}
+									onMouseDown={(e) => e.stopPropagation()}
+								>
+									{row.patient_name || row.patient}
+								</button>
+							) : (
+								<Link
+									to={`/patients/${row.patient}`}
+									className="block truncate text-xs font-semibold leading-tight text-ink hover:text-brand"
+									onClick={(e) => e.stopPropagation()}
+									onMouseDown={(e) => e.stopPropagation()}
+								>
+									{row.patient_name || row.patient}
+								</Link>
+							)}
+							<p className="mt-0.5 truncate text-[11px] text-ink/45">
+								Dr. {row.doctor_name || row.doctor || '—'}
+								{row.queue_number ? <span className="tabular"> · #{row.queue_number}</span> : null}
+							</p>
+						</div>
+						<CardMenu
+							row={row}
+							busy={busy}
+							onPayment={onPayment}
+							onOpenPayment={onOpenPayment}
+							onEdit={onEdit}
+							onQueueLink={onQueueLink}
+							onResendWhatsApp={onResendWhatsApp}
+							onMove={(a, s) => void onMove(a, s)}
+							extraActions={extraActions}
+						/>
+					</div>
+				</div>
+			</div>
+
+			<div className="mt-2 flex items-center gap-1 text-[11px] text-ink/50">
+				<IconClock size={11} className="shrink-0 opacity-60" />
+				<span className="tabular truncate">{formatTime(row.appointment_time)}</span>
+				{row.is_walk_in ? <SoftBadge tone="brand">Walk-in</SoftBadge> : null}
+			</div>
+
+			<div className="mt-1.5 flex flex-wrap gap-1">
+				<span className="nb-chip !px-1.5 !py-0.5 !text-[10px] bg-surface-muted text-ink/70">{paymentLabel(row)}</span>
+				{row.payment_status ? <PaymentBadge status={row.payment_status} /> : null}
+				{wa ? <WhatsAppBadge status={wa} /> : null}
+				{colId === 'closed' ? <QueueBadge status={row.queue_status} /> : null}
+			</div>
+
+			{/* Pay at desk while Arriving / Waiting — not after the doctor */}
+			{colId === 'arriving' || colId === 'waiting' ? (
+				<PaymentActions row={row} busy={busy} onOpenPayment={onOpenPayment} onPayment={onPayment} />
+			) : null}
+
+			{colId === 'arriving' ? (
+				<div className="mt-1.5" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+					<button
+						type="button"
+						className="nb-btn-accent w-full !py-1.5 text-[11px]"
+						disabled={busy}
+						onClick={() => void onMove(row.name, 'Waiting')}
+					>
+						Check in
+					</button>
+				</div>
+			) : null}
+
+			{colId === 'waiting' ? (
+				<div className="mt-1.5" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+					{isPaid(row) ? (
+						<button
+							type="button"
+							className="nb-btn-primary w-full !py-1.5 text-[11px]"
+							disabled={busy}
+							onClick={() => void onMove(row.name, 'Inside')}
+						>
+							Start session
+						</button>
+					) : (
+						<p className="rounded-md bg-warning/10 px-2 py-1.5 text-center text-[11px] font-medium text-warning-text">
+							Pay first — then start session
+						</p>
+					)}
+				</div>
+			) : null}
+
+			{colId === 'inside' && action ? (
+				<div className="mt-2" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+					<button
+						type="button"
+						className="nb-btn-primary w-full !py-1.5 text-[11px]"
+						disabled={busy}
+						onClick={() => void onMove(row.name, action.next)}
+					>
+						{action.label}
+					</button>
+				</div>
+			) : null}
+
+			{colId === 'done' ? (
+				<p className="mt-2 rounded-md bg-surface-muted px-2 py-1.5 text-center text-[11px] text-ink/50">
+					{isPaid(row) ? 'Visit complete' : 'Visit complete — payment still outstanding'}
+				</p>
+			) : null}
+		</article>
+	)
+}
+
+function LaneColumn({
+	col,
+	list,
+	isOver,
+	busy,
+	dragging,
+	setDragging,
+	setOverCol,
+	onDrop,
+	onMove,
+	onPayment,
+	onOpenPayment,
+	onEdit,
+	onPatient,
+	onQueueLink,
+	onResendWhatsApp,
+	extraActions,
+}: {
+	col: KanbanColumn
+	list: ReceptionRow[]
+	isOver: boolean
+	busy?: boolean
+	dragging: string | null
+	setDragging: (id: string | null) => void
+	setOverCol: (id: string | null) => void
+	onDrop: (e: DragEvent, column: KanbanColumn) => void
+	onMove: (appointment: string, next: QueueStatus) => Promise<void> | void
+	onPayment?: (appointment: string, payment: string) => void
+	onOpenPayment?: (row: ReceptionRow) => void
+	onEdit?: (row: ReceptionRow) => void
+	onPatient?: (row: ReceptionRow) => void
+	onQueueLink?: (appointment: string) => void
+	onResendWhatsApp?: (appointment: string) => void
+	extraActions?: (row: ReceptionRow) => ReactNode
+}) {
+	const hint = columnHint(col.id)
+	return (
+		<section
+			className={`flex min-w-0 flex-col rounded-panel bg-surface-muted p-2.5 transition duration-300 ease-out ${
+				isOver ? 'ring-2 ring-accent/30' : ''
+			}`}
+			style={{ minHeight: '16rem' }}
+			onDragOver={(e) => {
+				e.preventDefault()
+				e.dataTransfer.dropEffect = 'move'
+				setOverCol(col.id)
+			}}
+			onDragLeave={() => {
+				if (isOver) setOverCol(null)
+			}}
+			onDrop={(e) => onDrop(e, col)}
+		>
+			<header className="mb-2 px-0.5">
+				<div className="flex items-center justify-between gap-2">
+					<div className="flex min-w-0 items-center gap-1.5">
+						<span className={`h-1.5 w-1.5 shrink-0 rounded-full ${col.dotClass}`} />
+						<h2 className="truncate text-xs font-semibold text-ink">{col.title}</h2>
+					</div>
+					<span className="tabular inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-paper px-1.5 text-[10px] font-semibold text-ink/55">
+						{list.length}
+					</span>
+				</div>
+				{hint ? <p className="mt-1 text-[10px] leading-snug text-ink/40">{hint}</p> : null}
+			</header>
+
+			<div className="flex flex-1 flex-col gap-2">
+				{list.length === 0 ? (
+					<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-surface-line bg-paper/60 px-3 py-6 text-center text-[11px] text-ink/35">
+						Drop here
+					</div>
+				) : null}
+				{list.map((row) => (
+					<VisitCard
+						key={row.name}
+						row={row}
+						colId={col.id}
+						busy={busy}
+						dragging={dragging}
+						setDragging={setDragging}
+						setOverCol={setOverCol}
+						onMove={onMove}
+						onPayment={onPayment}
+						onOpenPayment={onOpenPayment}
+						onEdit={onEdit}
+						onPatient={onPatient}
+						onQueueLink={onQueueLink}
+						onResendWhatsApp={onResendWhatsApp}
+						extraActions={extraActions}
+					/>
+				))}
+			</div>
+		</section>
+	)
+}
+
 export function QueueKanban({
 	rows,
 	onMove,
@@ -261,13 +659,18 @@ export function QueueKanban({
 	busy,
 	columnIds,
 	extraActions,
-}: Props) {
+	showClosedRow = false,
+}: Props & { showClosedRow?: boolean }) {
 	const [dragging, setDragging] = useState<string | null>(null)
 	const [overCol, setOverCol] = useState<string | null>(null)
 
-	const columns = columnIds?.length
-		? FRONT_DESK_COLUMNS.filter((c) => columnIds.includes(c.id))
-		: FRONT_DESK_COLUMNS.filter((c) => c.id !== 'closed')
+	const mainColumns = FRONT_DESK_COLUMNS.filter((c) => {
+		if (c.id === 'closed') return false
+		if (!columnIds?.length) return MAIN_COLUMN_IDS.includes(c.id as (typeof MAIN_COLUMN_IDS)[number])
+		return columnIds.includes(c.id)
+	})
+	const closedCol = FRONT_DESK_COLUMNS.find((c) => c.id === 'closed')!
+	const closedList = rows.filter((r) => closedCol.statuses.includes(String(r.queue_status)))
 
 	async function onDrop(e: DragEvent, column: KanbanColumn) {
 		e.preventDefault()
@@ -279,155 +682,92 @@ export function QueueKanban({
 		if (!row) return
 		const next = dropTargetFor(column, String(row.queue_status))
 		if (String(row.queue_status) === next) return
+		// Must pay before entering the doctor session
+		if (next === 'Inside' && !isPaid(row)) return
 		await onMove(name, next)
 	}
 
+	const cardProps = {
+		busy,
+		dragging,
+		setDragging,
+		setOverCol,
+		onMove,
+		onPayment,
+		onOpenPayment,
+		onEdit,
+		onPatient,
+		onQueueLink,
+		onResendWhatsApp,
+		extraActions,
+	}
+
+	const gridCols =
+		mainColumns.length <= 1
+			? 'grid-cols-1'
+			: mainColumns.length === 2
+				? 'grid-cols-1 sm:grid-cols-2'
+				: mainColumns.length === 3
+					? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+					: 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
+
 	return (
-		<div className="-mx-1 overflow-x-auto pb-2">
-			<div className="flex min-w-0 gap-3 px-1" style={{ minWidth: `${Math.max(columns.length, 1) * 17}rem` }}>
-				{columns.map((col) => {
-					const list = rows.filter((r) => col.statuses.includes(String(r.queue_status)))
-					const isOver = overCol === col.id
-					const action = primaryAction(col.id)
-
-					return (
-						<section
+		<div className="space-y-3 pb-2">
+			{mainColumns.length ? (
+				<div className={`grid gap-3 ${gridCols}`}>
+					{mainColumns.map((col) => (
+						<LaneColumn
 							key={col.id}
-							className={`flex w-[16.5rem] shrink-0 flex-col rounded-panel bg-surface-muted p-3 transition duration-300 ease-out ${
-								isOver ? 'ring-2 ring-accent/30' : ''
-							}`}
-							style={{ minHeight: '17.5rem' }}
-							onDragOver={(e) => {
-								e.preventDefault()
-								e.dataTransfer.dropEffect = 'move'
-								setOverCol(col.id)
-							}}
-							onDragLeave={() => setOverCol((cur) => (cur === col.id ? null : cur))}
-							onDrop={(e) => void onDrop(e, col)}
-						>
-							<header className="mb-3 flex items-center justify-between gap-2 px-1">
-								<div className="flex min-w-0 items-center gap-2">
-									<span className={`h-2 w-2 shrink-0 rounded-full ${col.dotClass}`} />
-									<h2 className="truncate text-sm font-semibold text-ink">{col.title}</h2>
-								</div>
-								<span className="tabular inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-paper px-1.5 text-xs font-semibold text-ink/55">
-									{list.length}
+							col={col}
+							list={rows.filter((r) => col.statuses.includes(String(r.queue_status)))}
+							isOver={overCol === col.id}
+							onDrop={(e, c) => void onDrop(e, c)}
+							{...cardProps}
+						/>
+					))}
+				</div>
+			) : null}
+
+			{showClosedRow ? (
+				<section
+					className={`rounded-panel bg-surface-muted/80 p-2.5 transition duration-300 ease-out ${
+						overCol === 'closed' ? 'ring-2 ring-accent/30' : ''
+					}`}
+					onDragOver={(e) => {
+						e.preventDefault()
+						e.dataTransfer.dropEffect = 'move'
+						setOverCol('closed')
+					}}
+					onDragLeave={() => {
+						if (overCol === 'closed') setOverCol(null)
+					}}
+					onDrop={(e) => void onDrop(e, closedCol)}
+				>
+					<header className="mb-2 flex flex-wrap items-end justify-between gap-2 px-0.5">
+						<div>
+							<div className="flex items-center gap-1.5">
+								<span className={`h-1.5 w-1.5 shrink-0 rounded-full ${closedCol.dotClass}`} />
+								<h2 className="text-xs font-semibold text-ink">Closed</h2>
+								<span className="tabular inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-paper px-1.5 text-[10px] font-semibold text-ink/55">
+									{closedList.length}
 								</span>
-							</header>
-
-							<div className="flex flex-1 flex-col gap-2">
-								{list.length === 0 ? (
-									<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-surface-line bg-paper/60 px-3 py-8 text-center text-xs text-ink/35">
-										Drop here
-									</div>
-								) : null}
-
-								{list.map((row) => {
-									const wa = whatsappStatus(row)
-									return (
-										<article
-											key={row.name}
-											draggable={!busy}
-											onDragStart={(e) => {
-												e.dataTransfer.setData('text/appointment', row.name)
-												e.dataTransfer.effectAllowed = 'move'
-												setDragging(row.name)
-											}}
-											onDragEnd={() => {
-												setDragging(null)
-												setOverCol(null)
-											}}
-											className={`w-full min-w-0 rounded-panel border border-surface-line bg-paper px-3 py-3 shadow-soft transition duration-300 ease-out ${
-												dragging === row.name ? 'opacity-40' : 'hover:border-brand/20'
-											} cursor-grab active:cursor-grabbing`}
-										>
-											<div className="flex items-start gap-2.5">
-												<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-xs font-bold text-brand">
-													{initials(row.patient_name)}
-												</div>
-												<div className="min-w-0 flex-1">
-													<div className="flex items-start justify-between gap-1">
-														<div className="min-w-0">
-															{onPatient ? (
-																<button
-																	type="button"
-																	className="block max-w-full truncate text-left text-sm font-semibold leading-tight text-ink hover:text-brand"
-																	onClick={(e) => {
-																		e.stopPropagation()
-																		onPatient(row)
-																	}}
-																	onMouseDown={(e) => e.stopPropagation()}
-																>
-																	{row.patient_name || row.patient}
-																</button>
-															) : (
-																<Link
-																	to={`/patients/${row.patient}`}
-																	className="block truncate text-sm font-semibold leading-tight text-ink hover:text-brand"
-																	onClick={(e) => e.stopPropagation()}
-																	onMouseDown={(e) => e.stopPropagation()}
-																>
-																	{row.patient_name || row.patient}
-																</Link>
-															)}
-															<p className="mt-0.5 truncate text-xs text-ink/45">
-																Dr. {row.doctor_name || row.doctor || '—'}
-																{row.queue_number ? (
-																	<span className="tabular"> · #{row.queue_number}</span>
-																) : null}
-															</p>
-															{row.consultation_type ? (
-																<p className="mt-0.5 truncate text-xs text-ink/40">{row.consultation_type}</p>
-															) : null}
-														</div>
-														<CardMenu
-															row={row}
-															busy={busy}
-															onPayment={onPayment}
-															onOpenPayment={onOpenPayment}
-															onEdit={onEdit}
-															onQueueLink={onQueueLink}
-															onResendWhatsApp={onResendWhatsApp}
-															onMove={(a, s) => void onMove(a, s)}
-															extraActions={extraActions}
-														/>
-													</div>
-												</div>
-											</div>
-
-											<div className="mt-3 flex items-center gap-1 text-xs text-ink/50">
-												<IconClock size={12} className="shrink-0 opacity-60" />
-												<span className="tabular truncate">{formatTime(row.appointment_time)}</span>
-												{row.is_walk_in ? <SoftBadge tone="brand">Walk-in</SoftBadge> : null}
-											</div>
-
-											<div className="mt-2 flex flex-wrap gap-1.5">
-												<span className="nb-chip bg-surface-muted text-ink/70">{paymentLabel(row)}</span>
-												{row.payment_status ? <PaymentBadge status={row.payment_status} /> : null}
-												{wa ? <WhatsAppBadge status={wa} /> : null}
-												{col.id === 'closed' ? <QueueBadge status={row.queue_status} /> : null}
-											</div>
-
-											{action ? (
-												<div className="mt-3" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-													<button
-														type="button"
-														className="nb-btn-primary w-full !py-2 text-xs"
-														disabled={busy}
-														onClick={() => void onMove(row.name, action.next)}
-													>
-														{action.label}
-													</button>
-												</div>
-											) : null}
-										</article>
-									)
-								})}
 							</div>
-						</section>
-					)
-				})}
-			</div>
+							<p className="mt-1 text-[10px] text-ink/40">{columnHint('closed')}</p>
+						</div>
+					</header>
+					{closedList.length === 0 ? (
+						<div className="rounded-lg border border-dashed border-surface-line bg-paper/60 px-3 py-4 text-center text-[11px] text-ink/35">
+							No cancelled or no-show visits — drop here to close a card
+						</div>
+					) : (
+						<div className="flex gap-2 overflow-x-auto pb-1">
+							{closedList.map((row) => (
+								<VisitCard key={row.name} row={row} colId="closed" compact {...cardProps} />
+							))}
+						</div>
+					)}
+				</section>
+			) : null}
 		</div>
 	)
 }

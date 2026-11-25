@@ -19,6 +19,10 @@ import {
 	DotsThree,
 	X,
 	Clock,
+	ShieldCheck,
+	Phone,
+	Heartbeat,
+	IdentificationCard,
 } from '@phosphor-icons/react'
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number }
@@ -48,3 +52,7 @@ export const IconUser = wrap(User)
 export const IconDots = wrap(DotsThree)
 export const IconClose = wrap(X)
 export const IconClock = wrap(Clock)
+export const IconShield = wrap(ShieldCheck)
+export const IconPhone = wrap(Phone)
+export const IconHeartbeat = wrap(Heartbeat)
+export const IconIdCard = wrap(IdentificationCard)

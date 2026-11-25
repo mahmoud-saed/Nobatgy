@@ -127,17 +127,40 @@ export type ConsultationContext = {
 	}
 	patient: {
 		name: string
+		first_name?: string | null
+		middle_name?: string | null
+		last_name?: string | null
 		patient_name?: string
 		mobile?: string
+		email?: string | null
 		dob?: string | null
 		sex?: string | null
+		blood_group?: string | null
+		marital_status?: string | null
+		governorate?: string | null
+		preferred_language?: string | null
+		clinic?: string | null
+		status?: string | null
+		whatsapp_consent?: number | boolean | null
+		has_insurance?: number | boolean | null
+		insurance_provider?: string | null
+		insurance_policy_number?: string | null
+		insurance_member_id?: string | null
+		insurance_notes?: string | null
 		medical_history_summary?: string | null
 		family_account?: string | null
+		phones?: Array<{ phone?: string; phone_type?: string; is_primary?: number }>
 	} | null
 	clinical_note: { name: string; note_status?: string } | null
 	prescriptions: Array<{ name: string; prescription_status?: string; creation?: string }>
 	investigation_count: number
-	family: Array<{ patient?: string; patient_name?: string; relationship?: string }>
+	family: Array<{
+		patient?: string
+		patient_name?: string
+		relationship?: string
+		family?: string
+		family_title?: string
+	}>
 }
 
 export type PatientSearchHit = {
@@ -156,6 +179,8 @@ export type FamilyMember = {
 	relationship?: string
 	mobile?: string
 	is_self?: boolean
+	family?: string
+	family_title?: string
 }
 
 export type PatientReceptionContact = {
@@ -171,6 +196,9 @@ export type PatientReceptionContact = {
 	family_account?: string
 	has_insurance?: number | boolean
 	insurance_provider?: string
+	insurance_coverage_type?: string
+	insurance_coverage_percent?: number
+	insurance_coverage_amount?: number
 }
 
 export type PatientReceptionAppointment = {

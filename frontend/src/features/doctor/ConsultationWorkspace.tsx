@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { SoftBadge } from '@/components/ui/Badge'
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -122,13 +122,6 @@ export function ConsultationWorkspace() {
 	const age = ageFromDob(ctx?.patient?.dob)
 	const historySnippet = snippet(ctx?.patient?.medical_history_summary)
 	const inside = ctx?.appointment?.queue_status === 'Inside'
-
-	const familyNames = useMemo(() => {
-		const names = (ctx?.family || [])
-			.map((m) => m.patient_name)
-			.filter(Boolean) as string[]
-		return names
-	}, [ctx?.family])
 
 	async function onSendBack() {
 		if (!appointmentId) return
@@ -263,52 +256,161 @@ export function ConsultationWorkspace() {
 					</div>
 
 					{tab === 'overview' ? (
-						<section className="grid gap-4 lg:grid-cols-2">
-							<div className="nb-panel space-y-3 p-4">
-								<p className="nb-label">This visit</p>
-								<ul className="space-y-2 text-sm">
-									<li className="flex justify-between gap-3">
-										<span className="text-ink/55">Note</span>
-										<button type="button" className="font-medium text-brand" onClick={() => setTab('note')}>
-											{ctx.clinical_note ? `${ctx.clinical_note.note_status || 'Draft'} · open` : 'Create / open'}
-										</button>
-									</li>
-									<li className="flex justify-between gap-3">
-										<span className="text-ink/55">Prescription</span>
-										<button type="button" className="font-medium text-brand" onClick={() => setTab('prescription')}>
-											{ctx.prescriptions?.[0]
-												? `${ctx.prescriptions[0].prescription_status || 'Draft'} · open`
-												: 'Create / open'}
-										</button>
-									</li>
-									<li className="flex justify-between gap-3">
-										<span className="text-ink/55">Investigations</span>
-										<button type="button" className="font-medium text-brand" onClick={() => setTab('investigations')}>
-											{ctx.investigation_count || 0} · view
-										</button>
-									</li>
-									<li className="flex justify-between gap-3">
-										<span className="text-ink/55">Timeline</span>
-										<button type="button" className="font-medium text-brand" onClick={() => setTab('timeline')}>
-											Open
-										</button>
-									</li>
-								</ul>
-							</div>
-							<div className="nb-panel p-4">
-								<p className="nb-label mb-2">Family</p>
-								{familyNames.length ? (
-									<p className="text-sm text-ink/80">{familyNames.join(', ')}</p>
-								) : (
-									<p className="text-sm text-ink/45">No linked family members</p>
-								)}
-								{ctx.patient?.name ? (
-									<p className="mt-4">
-										<Link className="text-sm font-medium text-brand underline-offset-2 hover:underline" to={`/patients/${ctx.patient.name}`}>
+						<section className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+							<div className="nb-panel space-y-5 p-5">
+								<div className="flex flex-wrap items-start justify-between gap-3">
+									<div>
+										<p className="nb-label">Patient chart</p>
+										<p className="mt-1 text-sm text-ink/55">
+											{ctx.patient?.name}
+											{ctx.patient?.status ? ` · ${ctx.patient.status}` : ''}
+										</p>
+									</div>
+									{ctx.patient?.name ? (
+										<Link className="nb-btn-ghost !py-1.5 text-xs" to={`/patients/${ctx.patient.name}`}>
 											Full patient record
 										</Link>
-									</p>
+									) : null}
+								</div>
+
+								<dl className="grid gap-3 sm:grid-cols-2 text-sm">
+									<div>
+										<dt className="nb-label">Sex / age</dt>
+										<dd>
+											{ctx.patient?.sex || '—'}
+											{age ? ` · ${age}` : ''}
+										</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Date of birth</dt>
+										<dd>{ctx.patient?.dob || '—'}</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Blood group</dt>
+										<dd>{ctx.patient?.blood_group || '—'}</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Mobile</dt>
+										<dd>{ctx.patient?.mobile || ctx.appointment?.patient_mobile || '—'}</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Email</dt>
+										<dd>{ctx.patient?.email || '—'}</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Clinic</dt>
+										<dd>{ctx.patient?.clinic || ctx.appointment?.clinic || '—'}</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Governorate</dt>
+										<dd>{ctx.patient?.governorate || '—'}</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Language</dt>
+										<dd>{ctx.patient?.preferred_language || '—'}</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Marital status</dt>
+										<dd>{ctx.patient?.marital_status || '—'}</dd>
+									</div>
+									<div>
+										<dt className="nb-label">Insurance</dt>
+										<dd>
+											{ctx.patient?.has_insurance
+												? ctx.patient.insurance_provider || 'Yes'
+												: 'None'}
+											{ctx.patient?.insurance_policy_number
+												? ` · ${ctx.patient.insurance_policy_number}`
+												: ''}
+										</dd>
+									</div>
+								</dl>
+
+								{(ctx.patient?.phones || []).length > 0 ? (
+									<div>
+										<p className="nb-label mb-1">Phones</p>
+										<ul className="space-y-1 text-sm">
+											{(ctx.patient?.phones || []).map((p, i) => (
+												<li key={`${p.phone}-${i}`}>
+													{p.phone}
+													{p.phone_type ? ` · ${p.phone_type}` : ''}
+													{p.is_primary ? ' · Primary' : ''}
+												</li>
+											))}
+										</ul>
+									</div>
 								) : null}
+
+								<div>
+									<p className="nb-label mb-1">Medical history</p>
+									<p className="whitespace-pre-wrap rounded-lg bg-surface-muted px-3 py-3 text-sm text-ink/85">
+										{ctx.patient?.medical_history_summary || 'No history recorded.'}
+									</p>
+								</div>
+							</div>
+
+							<div className="space-y-4">
+								<div className="nb-panel space-y-3 p-5">
+									<p className="nb-label">This visit</p>
+									<ul className="space-y-2 text-sm">
+										<li className="flex justify-between gap-3">
+											<span className="text-ink/55">Note</span>
+											<button type="button" className="font-medium text-brand" onClick={() => setTab('note')}>
+												{ctx.clinical_note ? `${ctx.clinical_note.note_status || 'Draft'} · open` : 'Create / open'}
+											</button>
+										</li>
+										<li className="flex justify-between gap-3">
+											<span className="text-ink/55">Prescription</span>
+											<button type="button" className="font-medium text-brand" onClick={() => setTab('prescription')}>
+												{ctx.prescriptions?.[0]
+													? `${ctx.prescriptions[0].prescription_status || 'Draft'} · open`
+													: 'Create / open'}
+											</button>
+										</li>
+										<li className="flex justify-between gap-3">
+											<span className="text-ink/55">Investigations</span>
+											<button type="button" className="font-medium text-brand" onClick={() => setTab('investigations')}>
+												{ctx.investigation_count || 0} · view
+											</button>
+										</li>
+										<li className="flex justify-between gap-3">
+											<span className="text-ink/55">Timeline</span>
+											<button type="button" className="font-medium text-brand" onClick={() => setTab('timeline')}>
+												Open
+											</button>
+										</li>
+										<li className="flex justify-between gap-3">
+											<span className="text-ink/55">Payment</span>
+											<span>{ctx.appointment?.payment_status || '—'}</span>
+										</li>
+									</ul>
+								</div>
+
+								<div className="nb-panel p-5">
+									<p className="nb-label mb-2">Family</p>
+									{ctx.family?.length ? (
+										<>
+											{(ctx.family[0] as { family_title?: string })?.family_title ? (
+												<p className="mb-2 text-sm font-semibold text-brand-deep">
+													{(ctx.family[0] as { family_title?: string }).family_title}
+												</p>
+											) : null}
+											<ul className="space-y-2 text-sm">
+												{ctx.family.map((m) => (
+													<li key={m.patient || m.patient_name} className="flex justify-between gap-2">
+														<span className="font-medium text-brand-deep">{m.patient_name || m.patient}</span>
+														<span className="text-ink/45">{m.relationship || '—'}</span>
+													</li>
+												))}
+											</ul>
+										</>
+									) : (
+										<p className="text-sm text-ink/45">No linked family members</p>
+									)}
+									{ctx.patient?.family_account ? (
+										<p className="mt-3 text-xs text-ink/45">Account: {ctx.patient.family_account}</p>
+									) : null}
+								</div>
 							</div>
 						</section>
 					) : null}

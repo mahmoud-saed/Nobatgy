@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { IconDoorOpen, IconUserPlus } from '@/components/ui/Icons'
-import { ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
+import { EmptyState, ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { BookAppointmentModal } from '@/features/reception/BookAppointmentModal'
 import { EditAppointmentModal } from '@/features/reception/EditAppointmentModal'
 import { PatientSidePanel } from '@/features/reception/PatientSidePanel'
 import { PaymentModal } from '@/features/reception/PaymentModal'
-import { columnIdsForBoard, QueueGlance, QueueKanban } from '@/features/queue/QueueKanban'
+import { columnIdsForBoard, QueueGlance, QueueKanban, showClosedLane } from '@/features/queue/QueueKanban'
 import { errMessage, unwrapMessage, useFrappeEventListener, useFrappeGetCall, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 import { copyText } from '@/lib/format'
 import { playQueueAlert } from '@/lib/sound'
@@ -15,7 +15,7 @@ export function ReceptionPage() {
 	const [doctor, setDoctor] = useState('')
 	const [search, setSearch] = useState('')
 	const [soundOn, setSoundOn] = useState(() => localStorage.getItem('nobatgy_reception_sound') !== '0')
-	const [showClosed, setShowClosed] = useState(false)
+	const [showClosed, setShowClosed] = useState(true)
 	const [statusFilter, setStatusFilter] = useState<BoardStatusFilter>(null)
 	const [modal, setModal] = useState<'walkin' | 'book' | null>(null)
 	const [paymentRow, setPaymentRow] = useState<ReceptionRow | null>(null)
@@ -87,6 +87,7 @@ export function ReceptionPage() {
 	}, [data, search, statusFilter])
 
 	const columnIds = useMemo(() => columnIdsForBoard(showClosed, statusFilter), [showClosed, statusFilter])
+	const closedRow = useMemo(() => showClosedLane(showClosed, statusFilter), [showClosed, statusFilter])
 
 	async function onMove(appointment: string, queue_status: QueueStatus) {
 		setBusy(true)
@@ -188,7 +189,7 @@ export function ReceptionPage() {
 				}
 			/>
 
-			<div className="mb-4 grid gap-2 md:grid-cols-[1fr_1fr_auto_auto]">
+			<div className="mb-4 grid gap-2 md:grid-cols-[1fr_1.4fr_auto_auto]">
 				<select className="nb-input" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
 					<option value="">All doctors</option>
 					{(doctors || []).map((d) => (
@@ -197,7 +198,18 @@ export function ReceptionPage() {
 						</option>
 					))}
 				</select>
-				<input className="nb-input" placeholder="Search name / phone" value={search} onChange={(e) => setSearch(e.target.value)} />
+				<input
+					className="nb-input"
+					placeholder="Filter today’s board, or type a name / phone to book"
+					value={search}
+					onChange={(e) => setSearch(e.target.value)}
+					onKeyDown={(e) => {
+						if (e.key === 'Enter' && search.trim() && filtered.length === 0) {
+							e.preventDefault()
+							setModal('book')
+						}
+					}}
+				/>
 				<button
 					type="button"
 					className={showClosed || statusFilter === 'closed' ? 'nb-btn-primary' : 'nb-btn-ghost'}
@@ -238,29 +250,53 @@ export function ReceptionPage() {
 							if (next === 'closed') setShowClosed(true)
 						}}
 					/>
-					<QueueKanban
-						rows={filtered}
-						busy={busy}
-						columnIds={columnIds}
-						onMove={onMove}
-						onPayment={(a, p) => void onPayment(a, p)}
-						onOpenPayment={(row) => setPaymentRow(row)}
-						onEdit={(row) => setEditId(row.name)}
-						onPatient={(row) => {
-							setPanelMessage(null)
-							setPanelRow(row)
-						}}
-						onQueueLink={(a) => void onQueueLink(a)}
-						onResendWhatsApp={(a) => void onResendWhatsApp(a)}
-					/>
+					{search.trim() && filtered.length === 0 ? (
+						<div className="mb-4">
+							<EmptyState
+								title={`No one on today’s board matches “${search.trim()}”`}
+								body="Use the same search to book or check in a walk-in — you will not need to type it again."
+							/>
+							<div className="mt-3 flex flex-wrap gap-2">
+								<button type="button" className="nb-btn-primary" onClick={() => setModal('book')}>
+									<IconUserPlus size={16} />
+									Book with this search
+								</button>
+								<button type="button" className="nb-btn-accent" onClick={() => setModal('walkin')}>
+									<IconDoorOpen size={16} />
+									Walk-in with this search
+								</button>
+							</div>
+						</div>
+					) : (
+						<QueueKanban
+							rows={filtered}
+							busy={busy}
+							columnIds={columnIds}
+							showClosedRow={closedRow}
+							onMove={onMove}
+							onPayment={(a, p) => void onPayment(a, p)}
+							onOpenPayment={(row) => setPaymentRow(row)}
+							onEdit={(row) => setEditId(row.name)}
+							onPatient={(row) => {
+								setPanelMessage(null)
+								setPanelRow(row)
+							}}
+							onQueueLink={(a) => void onQueueLink(a)}
+							onResendWhatsApp={(a) => void onResendWhatsApp(a)}
+						/>
+					)}
 				</>
 			) : null}
 
 			<BookAppointmentModal
 				open={modal === 'walkin' || modal === 'book'}
 				walkIn={modal === 'walkin'}
+				initialQuery={search}
 				onClose={() => setModal(null)}
-				onCreated={() => void mutate()}
+				onCreated={() => {
+					setSearch('')
+					void mutate()
+				}}
 			/>
 			<PaymentModal
 				open={!!paymentRow}

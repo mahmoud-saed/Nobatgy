@@ -106,7 +106,14 @@ export function PatientSidePanel({
 						{contact.has_insurance ? (
 							<div className="flex justify-between gap-3">
 								<span className="text-ink/45">Insurance</span>
-								<span>{contact.insurance_provider || 'Yes'}</span>
+								<span>
+									{contact.insurance_provider || 'Yes'}
+									{contact.insurance_coverage_type === 'Fixed Amount' && contact.insurance_coverage_amount
+										? ` · ${contact.insurance_coverage_amount} EGP`
+										: contact.insurance_coverage_percent
+											? ` · ${contact.insurance_coverage_percent}%`
+											: ''}
+								</span>
 							</div>
 						) : null}
 						{summary.outstanding_payments > 0 ? (

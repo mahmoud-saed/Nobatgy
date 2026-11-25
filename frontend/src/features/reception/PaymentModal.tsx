@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert } from '@/components/ui/Alert'
 import { Modal } from '@/components/ui/Modal'
-import { errMessage, useFrappePostCall } from '@/lib/frappe'
+import { errMessage, useFrappeGetDoc, useFrappePostCall } from '@/lib/frappe'
 import { egp } from '@/lib/format'
+import { splitInsuranceCoverage } from '@/lib/insurance'
 import type { PaymentStatus, ReceptionRow } from '@/lib/types'
+
+type PatientInsurance = {
+	has_insurance?: number
+	insurance_provider?: string
+	insurance_coverage_type?: string
+	insurance_coverage_percent?: number
+	insurance_coverage_amount?: number
+}
 
 type Props = {
 	open: boolean
@@ -22,14 +31,23 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 	const [busy, setBusy] = useState(false)
 
 	const { call: updatePayment } = useFrappePostCall('nobatgy.api.queue.update_appointment_payment')
+	const { data: patientIns } = useFrappeGetDoc<PatientInsurance>(
+		'Patient',
+		row?.patient || undefined,
+		row?.patient && open ? `payment-insurance-${row.patient}` : null
+	)
 
 	const price = Number(row?.consultation_price || 0)
+	const insuranceSplit = useMemo(() => splitInsuranceCoverage(price, patientIns), [price, patientIns])
 	const previewDue = useMemo(() => {
 		const pct = Number(discountPercent) || 0
 		const amt = Number(discountAmount) || 0
 		const discount = pct > 0 ? (price * pct) / 100 : amt
-		return Math.max(0, price - Math.min(Math.max(discount, 0), price))
-	}, [price, discountPercent, discountAmount])
+		const afterDiscount = Math.max(0, price - Math.min(Math.max(discount, 0), price))
+		// Patient share after insurance coverage of the visit total (discount applies to list price first)
+		const insured = splitInsuranceCoverage(afterDiscount, patientIns)
+		return insured.patientPays
+	}, [price, discountPercent, discountAmount, patientIns])
 
 	const remaining = Math.max(0, previewDue - (Number(amountPaid) || 0))
 
@@ -69,7 +87,13 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 		await save({ payment_status: 'Paid', amount_paid: previewDue })
 	}
 
+	async function undoPayment() {
+		await save({ payment_status: 'Unpaid', amount_paid: 0 })
+	}
+
 	if (!row) return null
+
+	const alreadyPaid = status === 'Paid'
 
 	return (
 		<Modal
@@ -81,9 +105,15 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 					<button type="button" className="nb-btn-ghost" onClick={onClose} disabled={busy}>
 						Cancel
 					</button>
-					<button type="button" className="nb-btn-primary" disabled={busy} onClick={() => void markPaid()}>
-						Mark paid
-					</button>
+					{alreadyPaid ? (
+						<button type="button" className="nb-btn-ghost text-warning-text" disabled={busy} onClick={() => void undoPayment()}>
+							Undo payment
+						</button>
+					) : (
+						<button type="button" className="nb-btn-primary" disabled={busy} onClick={() => void markPaid()}>
+							Mark paid
+						</button>
+					)}
 					<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void save()}>
 						{busy ? 'Saving…' : 'Save payment'}
 					</button>
@@ -156,9 +186,31 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 					</label>
 				</div>
 
+				{insuranceSplit.mode !== 'None' ? (
+					<div className="rounded-lg border border-surface-line px-3 py-3 text-sm">
+						<p className="mb-2 font-medium text-ink">
+							{patientIns?.insurance_provider || 'Insurance'} · {insuranceSplit.label}
+						</p>
+						<div className="mb-2 h-2 overflow-hidden rounded-full bg-surface-muted">
+							<div
+								className="h-full rounded-full bg-success"
+								style={{ width: `${Math.min(100, insuranceSplit.coveredPct)}%` }}
+							/>
+						</div>
+						<div className="flex justify-between gap-2 text-ink/55">
+							<span>Insurer covers</span>
+							<span className="tabular text-success">{egp(insuranceSplit.covered)}</span>
+						</div>
+						<div className="mt-1 flex justify-between gap-2 text-ink/55">
+							<span>Patient share (before discount)</span>
+							<span className="tabular">{egp(insuranceSplit.patientPays)}</span>
+						</div>
+					</div>
+				) : null}
+
 				<div className="rounded-lg bg-surface-muted px-3 py-3 text-sm">
 					<div className="flex justify-between gap-2">
-						<span className="text-ink/55">Amount due</span>
+						<span className="text-ink/55">Amount due (patient)</span>
 						<span className="tabular font-semibold">{egp(previewDue)}</span>
 					</div>
 					<div className="mt-1 flex justify-between gap-2">

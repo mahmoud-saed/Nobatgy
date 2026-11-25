@@ -117,15 +117,41 @@ def get_consultation_context(appointment: str) -> dict:
 		appt.patient,
 		[
 			"name",
+			"first_name",
+			"middle_name",
+			"last_name",
 			"patient_name",
 			"mobile",
+			"email",
 			"dob",
 			"sex",
+			"blood_group",
+			"marital_status",
+			"governorate",
+			"preferred_language",
+			"clinic",
+			"status",
+			"whatsapp_consent",
+			"has_insurance",
+			"insurance_provider",
+			"insurance_policy_number",
+			"insurance_member_id",
+			"insurance_notes",
+			"insurance_coverage_type",
+			"insurance_coverage_percent",
+			"insurance_coverage_amount",
 			"medical_history_summary",
 			"family_account",
 		],
 		as_dict=True,
 	)
+	if patient:
+		patient["phones"] = frappe.get_all(
+			"Patient Phone",
+			filters={"parent": patient.name, "parenttype": "Patient"},
+			fields=["phone", "phone_type", "is_primary"],
+			order_by="idx asc",
+		)
 
 	note_name = frappe.db.get_value("Clinical Note", {"appointment": appt.name}, "name")
 	clinical_note = None

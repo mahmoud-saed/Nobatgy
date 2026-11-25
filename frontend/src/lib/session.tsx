@@ -28,7 +28,15 @@ type Ctx = {
 	canAccess: (area: NavArea) => boolean
 }
 
-export type NavArea = 'home' | 'reception' | 'doctor' | 'patients' | 'appointments' | 'messaging' | 'my'
+export type NavArea =
+	| 'home'
+	| 'reception'
+	| 'doctor'
+	| 'patients'
+	| 'insurance'
+	| 'appointments'
+	| 'messaging'
+	| 'my'
 
 const SessionCtx = createContext<Ctx | null>(null)
 
@@ -89,7 +97,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 				if (area === 'home') return false
 				if (area === 'reception') return !!session.is_reception
 				if (area === 'doctor') return !!session.is_doctor
-				if (area === 'patients' || area === 'appointments') return !!(session.is_reception || session.is_doctor)
+				if (area === 'patients' || area === 'insurance' || area === 'appointments')
+					return !!(session.is_reception || session.is_doctor)
 				if (area === 'messaging') return !!(session.is_reception || session.is_doctor)
 				if (area === 'my') return !!session.is_patient
 				return false

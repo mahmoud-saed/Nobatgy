@@ -24,10 +24,20 @@ def normalize_person_name(value: str | None) -> str:
 	return " ".join(str(value or "").split()).casefold()
 
 
-def shared_mobile_allowed() -> bool:
-	value = frappe.db.get_single_value("Clinic Settings", "allow_shared_mobile")
+def shared_mobile_allowed(clinic: str | None = None) -> bool:
+	from nobatgy.tenancy import clinic_flag
+
 	# Unique phones are the default when the setting is unset.
-	return bool(int(value or 0))
+	return clinic_flag("allow_shared_mobile", clinic)
+
+
+def _resolve_clinic(clinic: str | None) -> str:
+	if clinic:
+		return clinic
+	from nobatgy.tenancy import get_active_clinic
+
+	# Without a clinic we must never match across tenants.
+	return get_active_clinic() or "__no_clinic__"
 
 
 def find_potential_duplicates(
@@ -36,8 +46,10 @@ def find_potential_duplicates(
 	mobile: str | None = None,
 	mobile_normalized: str | None = None,
 	exclude: str | None = None,
+	clinic: str | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
-	"""Return candidate matches grouped by match kind."""
+	"""Return candidate matches (inside one clinic) grouped by match kind."""
+	clinic = _resolve_clinic(clinic)
 	mobile_key = (mobile_normalized or "").strip() or normalize_egyptian_mobile(mobile) or ""
 	name_key = normalize_person_name(patient_name)
 
@@ -45,7 +57,7 @@ def find_potential_duplicates(
 	by_mobile: list[dict[str, Any]] = []
 
 	if mobile_key:
-		for row in _patients_matching_mobile(mobile_key, exclude=exclude):
+		for row in _patients_matching_mobile(mobile_key, exclude=exclude, clinic=clinic):
 			if name_key and normalize_person_name(row.patient_name) == name_key:
 				by_exact.append(row)
 			else:
@@ -57,14 +69,16 @@ def find_potential_duplicates(
 	}
 
 
-def _patients_matching_mobile(mobile_key: str, *, exclude: str | None = None) -> list[dict[str, Any]]:
+def _patients_matching_mobile(
+	mobile_key: str, *, exclude: str | None = None, clinic: str
+) -> list[dict[str, Any]]:
 	"""Match primary Patient.mobile_normalized and any Patient Phone row."""
 	fields = ["name", "patient_name", "mobile", "mobile_normalized", "family_account"]
 	found: dict[str, dict[str, Any]] = {}
 
 	for row in frappe.get_all(
 		"Patient",
-		filters={"mobile_normalized": mobile_key, "status": "Active"},
+		filters={"mobile_normalized": mobile_key, "status": "Active", "clinic": clinic},
 		fields=fields,
 		limit_page_length=50,
 	):
@@ -74,16 +88,16 @@ def _patients_matching_mobile(mobile_key: str, *, exclude: str | None = None) ->
 
 	phone_parents = frappe.get_all(
 		"Patient Phone",
-		filters={"phone_normalized": mobile_key},
+		filters={"phone_normalized": mobile_key, "parenttype": "Patient"},
 		pluck="parent",
-		limit_page_length=50,
+		limit_page_length=200,
 	)
 	for parent in phone_parents:
 		if not parent or parent in found or (exclude and parent == exclude):
 			continue
 		row = frappe.db.get_value(
 			"Patient",
-			{"name": parent, "status": "Active"},
+			{"name": parent, "status": "Active", "clinic": clinic},
 			fields,
 			as_dict=True,
 		)
@@ -111,6 +125,7 @@ def validate_no_duplicate_patient(doc) -> None:
 			patient_name=doc.patient_name,
 			mobile_normalized=key,
 			exclude=exclude,
+			clinic=doc.get("clinic") or None,
 		)
 		for row in part["exact"]:
 			if row.name not in seen_exact:
@@ -133,10 +148,10 @@ def validate_no_duplicate_patient(doc) -> None:
 	if not matches["mobile"]:
 		return
 
-	blocked = _blocked_shared_mobile_matches(doc, matches["mobile"])
+	blocked = _blocked_shared_mobile_matches(doc, matches["mobile"], doc.get("clinic"))
 	if blocked:
 		frappe.throw(
-			_("Phone number already used by patient {0} ({1}). Phones must be unique unless shared within the same family (Clinic Settings).").format(
+			_("Phone number already used by patient {0} ({1}). Phones must be unique unless shared within the same family (clinic settings).").format(
 				blocked[0].name,
 				blocked[0].patient_name,
 			),
@@ -154,9 +169,11 @@ def validate_no_duplicate_patient(doc) -> None:
 		)
 
 
-def _blocked_shared_mobile_matches(doc, mobile_matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _blocked_shared_mobile_matches(
+	doc, mobile_matches: list[dict[str, Any]], clinic: str | None = None
+) -> list[dict[str, Any]]:
 	"""Return mobile matches that violate uniqueness / family-share rules."""
-	if not shared_mobile_allowed():
+	if not shared_mobile_allowed(clinic):
 		return list(mobile_matches)
 
 	doc_family = getattr(doc, "family_account", None) or None

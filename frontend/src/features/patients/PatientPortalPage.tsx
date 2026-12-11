@@ -3,6 +3,7 @@ import { PaymentBadge, QueueBadge } from '@/components/ui/Badge'
 import { errMessage, unwrapMessage, useFrappeGetCall } from '@/lib/frappe'
 import { useSession } from '@/lib/session'
 
+import { t } from '@/lib/i18n'
 type VisitPayload = {
 	patient?: { name: string; patient_name?: string; mobile?: string }
 	date?: string
@@ -14,6 +15,7 @@ type VisitPayload = {
 		queue_status?: string
 		queue_number?: number
 		consultation_type?: string
+		consultation_type_name?: string
 		payment_status?: string
 		queue_url?: string | null
 	}>
@@ -34,12 +36,12 @@ export function PatientPortalPage() {
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Patient portal"
+				eyebrow={t("Patient portal")}
 				title={`Hello, ${patientName}`}
-				subtitle="Your visits for today — queue position and payment status."
+				subtitle={t("Your visits for today — queue position and payment status.")}
 				actions={
 					<button type="button" className="nb-btn-ghost" onClick={() => void mutate()}>
-						Refresh
+						{t("Refresh")}
 					</button>
 				}
 			/>
@@ -47,7 +49,7 @@ export function PatientPortalPage() {
 			{isLoading ? <LoadingBlock /> : null}
 			{error ? <ErrorBlock message={errMessage(error)} /> : null}
 			{!isLoading && !(data?.appointments || []).length ? (
-				<EmptyState title="No visits today" body="When reception books you in, your appointments will show here." />
+				<EmptyState title={t("No visits today")} body={t("When reception books you in, your appointments will show here.")} />
 			) : null}
 
 			<div className="space-y-3">
@@ -59,8 +61,8 @@ export function PatientPortalPage() {
 									{row.appointment_time || '—'}
 									{row.queue_number ? ` · #${row.queue_number}` : ''}
 								</p>
-								<h2 className="mt-1 text-xl font-semibold text-brand">Dr. {row.doctor_name || row.doctor || '—'}</h2>
-								<p className="text-sm text-ink/60">{row.consultation_type || 'Consultation'}</p>
+								<h2 className="mt-1 text-xl font-semibold text-brand">{t("Dr.")} {row.doctor_name || row.doctor || '—'}</h2>
+								<p className="text-sm text-ink/60">{t(row.consultation_type_name || row.consultation_type || 'Consultation')}</p>
 								<div className="mt-2 flex flex-wrap gap-2">
 									<QueueBadge status={row.queue_status} />
 									<PaymentBadge status={row.payment_status} />
@@ -68,7 +70,7 @@ export function PatientPortalPage() {
 							</div>
 							{row.queue_url ? (
 								<a className="nb-btn-primary" href={row.queue_url} target="_blank" rel="noreferrer">
-									Open live queue
+									{t("Open live queue")}
 								</a>
 							) : null}
 						</div>

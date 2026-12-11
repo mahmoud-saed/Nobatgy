@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils.file_manager import save_file
 
+from nobatgy import tenancy
 from nobatgy.patient_services import family as family_svc
 
 DOCTOR_STAFF_ROLES = frozenset({"System Manager", "Nobatgy Clinic Admin", "Nobatgy Doctor"})
@@ -23,24 +24,26 @@ CLINIC_STAFF_ROLES = frozenset(
 def _require_doctor_staff() -> None:
 	if not set(frappe.get_roles()).intersection(DOCTOR_STAFF_ROLES):
 		frappe.throw(_("Only doctor staff can access consultation context"), frappe.PermissionError)
+	tenancy.require_clinic()
 
 
 def _require_clinic_staff() -> None:
 	if not set(frappe.get_roles()).intersection(CLINIC_STAFF_ROLES):
 		frappe.throw(_("Only clinic staff can list investigations"), frappe.PermissionError)
+	tenancy.require_clinic()
 
 
 def _doctor_for_user() -> str | None:
-	return frappe.db.get_value("Doctor", {"user": frappe.session.user, "status": "Active"}, "name")
+	return tenancy.current_doctor()
 
 
 def _require_appointment_access(appointment: str):
 	"""Return Appointment doc if caller may access it (own doctor or admin)."""
 	_require_doctor_staff()
-	if not appointment or not frappe.db.exists("Appointment", appointment):
+	if not appointment:
 		frappe.throw(_("Appointment not found"))
 
-	doc = frappe.get_doc("Appointment", appointment)
+	doc = tenancy.get_tenant_doc("Appointment", appointment)
 	roles = set(frappe.get_roles())
 	is_admin = bool(roles.intersection({"System Manager", "Nobatgy Clinic Admin"}))
 	doctor = _doctor_for_user()
@@ -56,12 +59,14 @@ def get_or_create_note_for_appointment(appointment: str) -> str:
 	"""Return existing note for an appointment, or create a Draft one."""
 	if not appointment:
 		frappe.throw(_("Appointment is required"))
+	appt = _require_appointment_access(appointment)
 
-	existing = frappe.db.get_value("Clinical Note", {"appointment": appointment}, "name")
+	existing = frappe.db.get_value(
+		"Clinical Note", {"appointment": appointment, "clinic": appt.clinic}, "name"
+	)
 	if existing:
 		return existing
 
-	appt = frappe.get_doc("Appointment", appointment)
 	note = frappe.get_doc(
 		{
 			"doctype": "Clinical Note",
@@ -80,18 +85,17 @@ def get_or_create_note_for_appointment(appointment: str) -> str:
 @frappe.whitelist()
 def get_or_create_prescription_for_appointment(appointment: str) -> str:
 	"""Return an existing prescription for the visit, or create a Draft one."""
-	_require_appointment_access(appointment)
+	appt = _require_appointment_access(appointment)
 
 	existing = frappe.db.get_value(
 		"Prescription",
-		{"appointment": appointment},
+		{"appointment": appointment, "clinic": appt.clinic},
 		"name",
 		order_by="creation desc",
 	)
 	if existing:
 		return existing
 
-	appt = frappe.get_doc("Appointment", appointment)
 	rx = frappe.get_doc(
 		{
 			"doctype": "Prescription",
@@ -171,7 +175,9 @@ def get_consultation_context(appointment: str) -> dict:
 		limit_page_length=20,
 	)
 
-	investigation_count = frappe.db.count("Patient Investigation", {"patient": appt.patient})
+	investigation_count = frappe.db.count(
+		"Patient Investigation", {"patient": appt.patient, "clinic": appt.clinic}
+	)
 
 	family = []
 	if appt.patient:
@@ -191,6 +197,7 @@ def get_consultation_context(appointment: str) -> dict:
 			"appointment_date": str(appt.appointment_date) if appt.appointment_date else None,
 			"appointment_time": str(appt.appointment_time) if appt.appointment_time else None,
 			"consultation_type": appt.consultation_type,
+			"consultation_type_name": appt.consultation_type_name,
 			"consultation_price": appt.consultation_price,
 			"queue_status": appt.queue_status,
 			"queue_number": appt.queue_number,
@@ -214,11 +221,13 @@ def list_patient_investigations(
 ) -> list[dict]:
 	"""Staff-facing investigation list for a patient (no review fields)."""
 	_require_clinic_staff()
-	if not patient or not frappe.db.exists("Patient", patient):
+	if not patient:
 		frappe.throw(_("Patient not found"))
+	clinic = tenancy.require_clinic()
+	tenancy.assert_same_clinic("Patient", patient, clinic)
 
 	limit = max(1, min(int(limit or 50), 100))
-	filters: dict = {"patient": patient}
+	filters: dict = {"patient": patient, "clinic": clinic}
 	if category:
 		filters["category"] = category
 
@@ -264,6 +273,10 @@ def save_handwriting(clinical_note: str, image_data: str) -> str:
 	"""Save a canvas PNG (data URL) onto Clinical Note.handwriting_image."""
 	if not clinical_note or not image_data:
 		frappe.throw(_("Clinical Note and image are required"))
+	_require_doctor_staff()
+	note = tenancy.get_tenant_doc("Clinical Note", clinical_note)
+	if note.note_status == "Approved":
+		frappe.throw(_("Approved notes cannot be changed"))
 
 	match = re.match(r"^data:image/png;base64,(.+)$", image_data, re.DOTALL)
 	if not match:

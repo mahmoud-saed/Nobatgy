@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { QueueStatus, PaymentStatus } from '@/lib/types'
+import { t } from '@/lib/i18n'
 
 const queueTone: Record<string, string> = {
 	Booked: 'bg-brand/10 text-brand',
@@ -24,17 +25,17 @@ const waTone: Record<string, string> = {
 
 export function QueueBadge({ status }: { status?: QueueStatus | string }) {
 	if (!status) return null
-	return <span className={`nb-chip ${queueTone[status] || 'bg-surface-muted text-ink'}`}>{status}</span>
+	return <span className={`nb-chip ${queueTone[status] || 'bg-surface-muted text-ink'}`}>{t(status)}</span>
 }
 
 export function PaymentBadge({ status }: { status?: PaymentStatus | string }) {
 	if (!status) return null
-	return <span className={`nb-chip ${payTone[status] || 'bg-surface-muted text-ink'}`}>{status}</span>
+	return <span className={`nb-chip ${payTone[status] || 'bg-surface-muted text-ink'}`}>{t(status)}</span>
 }
 
 export function WhatsAppBadge({ status }: { status?: string | null }) {
 	if (!status) return null
-	return <span className={`nb-chip ${waTone[status] || 'bg-surface-muted text-ink/55'}`}>WA {status}</span>
+	return <span className={`nb-chip ${waTone[status] || 'bg-surface-muted text-ink/55'}`}>{t('WA')} {t(status)}</span>
 }
 
 export function SoftBadge({ children, tone = 'brand' }: { children: ReactNode; tone?: 'brand' | 'accent' | 'muted' }) {

@@ -9,14 +9,15 @@ import { InvestigationsPanel } from '@/features/doctor/InvestigationsPanel'
 import { errMessage, unwrapMessage, useFrappeGetCall, useFrappePostCall } from '@/lib/frappe'
 import type { ConsultationContext, VisitCompletionStatus } from '@/lib/types'
 
+import { t } from '@/lib/i18n'
 type TabId = 'overview' | 'note' | 'prescription' | 'investigations' | 'timeline'
 
 const TABS: Array<{ id: TabId; label: string }> = [
-	{ id: 'overview', label: 'Overview' },
-	{ id: 'note', label: 'Note' },
-	{ id: 'prescription', label: 'Prescription' },
-	{ id: 'investigations', label: 'Investigations' },
-	{ id: 'timeline', label: 'Timeline' },
+	{ id: 'overview', label: t("Overview") },
+	{ id: 'note', label: t("Note") },
+	{ id: 'prescription', label: t("Prescription") },
+	{ id: 'investigations', label: t("Investigations") },
+	{ id: 'timeline', label: t("Timeline") },
 ]
 
 function ageFromDob(dob?: string | null): string | null {
@@ -33,9 +34,9 @@ function ageFromDob(dob?: string | null): string | null {
 
 function snippet(text?: string | null, max = 140): string | null {
 	if (!text) return null
-	const t = text.trim()
-	if (!t) return null
-	return t.length > max ? `${t.slice(0, max - 1)}…` : t
+	const tItem = text.trim()
+	if (!tItem) return null
+	return tItem.length > max ? `${tItem.slice(0, max - 1)}…` : tItem
 }
 
 export function ConsultationWorkspace() {
@@ -126,14 +127,14 @@ export function ConsultationWorkspace() {
 	async function onSendBack() {
 		if (!appointmentId) return
 		const ok = await confirm({
-			title: 'Send back to waiting',
+			title: t("Send back to waiting"),
 			message: (
 				<p>
-					Send <span className="font-semibold text-brand-deep">{patientName}</span> back to the waiting queue?
+					{t("Send")} <span className="font-semibold text-brand-deep">{patientName}</span> {t("back to the waiting queue?")}
 				</p>
 			),
-			confirmLabel: 'Send back',
-			cancelLabel: 'Keep inside',
+			confirmLabel: t("Send back"),
+			cancelLabel: t("Keep inside"),
 			tone: 'brand',
 		})
 		if (!ok) return
@@ -160,21 +161,21 @@ export function ConsultationWorkspace() {
 			if (status?.draft_notes?.length) draftBits.push(`${status.draft_notes.length} draft note(s)`)
 			if (status?.draft_prescriptions?.length) draftBits.push(`${status.draft_prescriptions.length} draft prescription(s)`)
 			const ok = await confirm({
-				title: 'Finish visit',
+				title: t("Finish visit"),
 				message: draftBits.length ? (
 					<div className="space-y-2">
 						<p>
-							Still open for <span className="font-semibold text-brand-deep">{patientName}</span>: {draftBits.join(' and ')}.
+							{t("Still open for")} <span className="font-semibold text-brand-deep">{patientName}</span>: {draftBits.join(' and ')}.
 						</p>
-						<p>Finish the visit anyway? Drafts will stay as drafts.</p>
+						<p>{t("Finish the visit anyway? Drafts will stay as drafts.")}</p>
 					</div>
 				) : (
 					<p>
-						Mark the visit for <span className="font-semibold text-brand-deep">{patientName}</span> as done?
+						{t("Mark the visit for")} <span className="font-semibold text-brand-deep">{patientName}</span> {t("as done?")}
 					</p>
 				),
-				confirmLabel: 'Finish visit',
-				cancelLabel: 'Not yet',
+				confirmLabel: t("Finish visit"),
+				cancelLabel: t("Not yet"),
 				tone: 'accent',
 			})
 			if (!ok) return
@@ -195,21 +196,21 @@ export function ConsultationWorkspace() {
 			<section className="nb-panel mb-4 p-4 sm:p-5">
 				<div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
 					<div className="min-w-0">
-						<p className="nb-label">Consultation</p>
+						<p className="nb-label">{t("Consultation")}</p>
 						<div className="mt-1 flex flex-wrap items-center gap-2">
 							<h1 className="text-3xl font-bold tracking-tight text-brand">{patientName}</h1>
 							{age ? <SoftBadge tone="muted">{age}</SoftBadge> : null}
-							{ctx?.appointment?.queue_status ? <SoftBadge tone="accent">{ctx.appointment.queue_status}</SoftBadge> : null}
+							{ctx?.appointment?.queue_status ? <SoftBadge tone="accent">{t(ctx.appointment.queue_status)}</SoftBadge> : null}
 						</div>
 						<p className="mt-1 text-sm text-ink/65">
-							{ctx?.appointment?.consultation_type || 'Visit'}
+							{t(ctx?.appointment?.consultation_type_name || ctx?.appointment?.consultation_type || 'Visit')}
 							{ctx?.appointment?.queue_number ? (
 								<span className="tabular"> · #{ctx.appointment.queue_number}</span>
 							) : null}
 						</p>
 						{historySnippet ? (
 							<p className="mt-2 max-w-2xl text-sm text-ink/70">
-								<span className="font-medium text-brand-deep">History · </span>
+								<span className="font-medium text-brand-deep">{t("History ·")} </span>
 								{historySnippet}
 							</p>
 						) : null}
@@ -218,15 +219,15 @@ export function ConsultationWorkspace() {
 						{inside ? (
 							<>
 								<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void onFinish()}>
-									Finish visit
+									{t("Finish visit")}
 								</button>
 								<button type="button" className="nb-btn-ghost" disabled={busy} onClick={() => void onSendBack()}>
-									Send back
+									{t("Send back")}
 								</button>
 							</>
 						) : null}
 						<Link className="nb-btn-ghost" to="/doctor">
-							Back to board
+							{t("Back to board")}
 						</Link>
 					</div>
 				</div>
@@ -243,12 +244,12 @@ export function ConsultationWorkspace() {
 				<>
 					<div className="mb-4">
 						<Tabs
-							items={TABS.map((t) => ({
-								id: t.id,
+							items={TABS.map((tItem) => ({
+								id: tItem.id,
 								label:
-									t.id === 'investigations' && ctx.investigation_count
-										? `${t.label} (${ctx.investigation_count})`
-										: t.label,
+									tItem.id === 'investigations' && ctx.investigation_count
+										? `${tItem.label} (${ctx.investigation_count})`
+										: tItem.label,
 							}))}
 							value={tab}
 							onChange={(id) => setTab(id as TabId)}
@@ -260,7 +261,7 @@ export function ConsultationWorkspace() {
 							<div className="nb-panel space-y-5 p-5">
 								<div className="flex flex-wrap items-start justify-between gap-3">
 									<div>
-										<p className="nb-label">Patient chart</p>
+										<p className="nb-label">{t("Patient chart")}</p>
 										<p className="mt-1 text-sm text-ink/55">
 											{ctx.patient?.name}
 											{ctx.patient?.status ? ` · ${ctx.patient.status}` : ''}
@@ -268,57 +269,57 @@ export function ConsultationWorkspace() {
 									</div>
 									{ctx.patient?.name ? (
 										<Link className="nb-btn-ghost !py-1.5 text-xs" to={`/patients/${ctx.patient.name}`}>
-											Full patient record
+											{t("Full patient record")}
 										</Link>
 									) : null}
 								</div>
 
 								<dl className="grid gap-3 sm:grid-cols-2 text-sm">
 									<div>
-										<dt className="nb-label">Sex / age</dt>
+										<dt className="nb-label">{t("Sex / age")}</dt>
 										<dd>
 											{ctx.patient?.sex || '—'}
 											{age ? ` · ${age}` : ''}
 										</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Date of birth</dt>
+										<dt className="nb-label">{t("Date of birth")}</dt>
 										<dd>{ctx.patient?.dob || '—'}</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Blood group</dt>
+										<dt className="nb-label">{t("Blood group")}</dt>
 										<dd>{ctx.patient?.blood_group || '—'}</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Mobile</dt>
+										<dt className="nb-label">{t("Mobile")}</dt>
 										<dd>{ctx.patient?.mobile || ctx.appointment?.patient_mobile || '—'}</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Email</dt>
+										<dt className="nb-label">{t("Email")}</dt>
 										<dd>{ctx.patient?.email || '—'}</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Clinic</dt>
+										<dt className="nb-label">{t("Clinic")}</dt>
 										<dd>{ctx.patient?.clinic || ctx.appointment?.clinic || '—'}</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Governorate</dt>
+										<dt className="nb-label">{t("Governorate")}</dt>
 										<dd>{ctx.patient?.governorate || '—'}</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Language</dt>
+										<dt className="nb-label">{t("Language")}</dt>
 										<dd>{ctx.patient?.preferred_language || '—'}</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Marital status</dt>
+										<dt className="nb-label">{t("Marital status")}</dt>
 										<dd>{ctx.patient?.marital_status || '—'}</dd>
 									</div>
 									<div>
-										<dt className="nb-label">Insurance</dt>
+										<dt className="nb-label">{t("Insurance")}</dt>
 										<dd>
 											{ctx.patient?.has_insurance
-												? ctx.patient.insurance_provider || 'Yes'
-												: 'None'}
+												? ctx.patient.insurance_provider || t("Yes")
+												: t("None")}
 											{ctx.patient?.insurance_policy_number
 												? ` · ${ctx.patient.insurance_policy_number}`
 												: ''}
@@ -328,7 +329,7 @@ export function ConsultationWorkspace() {
 
 								{(ctx.patient?.phones || []).length > 0 ? (
 									<div>
-										<p className="nb-label mb-1">Phones</p>
+										<p className="nb-label mb-1">{t("Phones")}</p>
 										<ul className="space-y-1 text-sm">
 											{(ctx.patient?.phones || []).map((p, i) => (
 												<li key={`${p.phone}-${i}`}>
@@ -342,52 +343,52 @@ export function ConsultationWorkspace() {
 								) : null}
 
 								<div>
-									<p className="nb-label mb-1">Medical history</p>
+									<p className="nb-label mb-1">{t("Medical history")}</p>
 									<p className="whitespace-pre-wrap rounded-lg bg-surface-muted px-3 py-3 text-sm text-ink/85">
-										{ctx.patient?.medical_history_summary || 'No history recorded.'}
+										{ctx.patient?.medical_history_summary || t("No history recorded.")}
 									</p>
 								</div>
 							</div>
 
 							<div className="space-y-4">
 								<div className="nb-panel space-y-3 p-5">
-									<p className="nb-label">This visit</p>
+									<p className="nb-label">{t("This visit")}</p>
 									<ul className="space-y-2 text-sm">
 										<li className="flex justify-between gap-3">
-											<span className="text-ink/55">Note</span>
+											<span className="text-ink/55">{t("Note")}</span>
 											<button type="button" className="font-medium text-brand" onClick={() => setTab('note')}>
-												{ctx.clinical_note ? `${ctx.clinical_note.note_status || 'Draft'} · open` : 'Create / open'}
+												{ctx.clinical_note ? `${ctx.clinical_note.note_status || 'Draft'} · open` : t("Create / open")}
 											</button>
 										</li>
 										<li className="flex justify-between gap-3">
-											<span className="text-ink/55">Prescription</span>
+											<span className="text-ink/55">{t("Prescription")}</span>
 											<button type="button" className="font-medium text-brand" onClick={() => setTab('prescription')}>
 												{ctx.prescriptions?.[0]
 													? `${ctx.prescriptions[0].prescription_status || 'Draft'} · open`
-													: 'Create / open'}
+													: t("Create / open")}
 											</button>
 										</li>
 										<li className="flex justify-between gap-3">
-											<span className="text-ink/55">Investigations</span>
+											<span className="text-ink/55">{t("Investigations")}</span>
 											<button type="button" className="font-medium text-brand" onClick={() => setTab('investigations')}>
-												{ctx.investigation_count || 0} · view
+												{ctx.investigation_count || 0} {t("· view")}
 											</button>
 										</li>
 										<li className="flex justify-between gap-3">
-											<span className="text-ink/55">Timeline</span>
+											<span className="text-ink/55">{t("Timeline")}</span>
 											<button type="button" className="font-medium text-brand" onClick={() => setTab('timeline')}>
-												Open
+												{t("Open")}
 											</button>
 										</li>
 										<li className="flex justify-between gap-3">
-											<span className="text-ink/55">Payment</span>
+											<span className="text-ink/55">{t("Payment")}</span>
 											<span>{ctx.appointment?.payment_status || '—'}</span>
 										</li>
 									</ul>
 								</div>
 
 								<div className="nb-panel p-5">
-									<p className="nb-label mb-2">Family</p>
+									<p className="nb-label mb-2">{t("Family")}</p>
 									{ctx.family?.length ? (
 										<>
 											{(ctx.family[0] as { family_title?: string })?.family_title ? (
@@ -405,10 +406,10 @@ export function ConsultationWorkspace() {
 											</ul>
 										</>
 									) : (
-										<p className="text-sm text-ink/45">No linked family members</p>
+										<p className="text-sm text-ink/45">{t("No linked family members")}</p>
 									)}
 									{ctx.patient?.family_account ? (
-										<p className="mt-3 text-xs text-ink/45">Account: {ctx.patient.family_account}</p>
+										<p className="mt-3 text-xs text-ink/45">{t("Account:")} {ctx.patient.family_account}</p>
 									) : null}
 								</div>
 							</div>
@@ -417,7 +418,7 @@ export function ConsultationWorkspace() {
 
 					{tab === 'note' ? (
 						ensuring === 'note' || !noteId ? (
-							<LoadingBlock label="Opening note…" />
+							<LoadingBlock label={t("Opening note…")} />
 						) : (
 							<ClinicalNotePage noteId={noteId} embedded />
 						)
@@ -425,7 +426,7 @@ export function ConsultationWorkspace() {
 
 					{tab === 'prescription' ? (
 						ensuring === 'rx' || !rxId ? (
-							<LoadingBlock label="Opening prescription…" />
+							<LoadingBlock label={t("Opening prescription…")} />
 						) : (
 							<PrescriptionPage prescriptionId={rxId} embedded />
 						)

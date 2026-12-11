@@ -5,6 +5,7 @@ import { errMessage, unwrapMessage, useFrappeCreateDoc, useFrappeGetDocList, use
 import { todayISO } from '@/lib/format'
 import type { PatientSearchHit } from '@/lib/types'
 
+import { localized, t } from '@/lib/i18n'
 type DuplicateMatch = {
 	name: string
 	patient_name?: string
@@ -102,8 +103,9 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 		fields: ['name', 'clinic_name'],
 		limit: 20,
 	})
-	const { data: types } = useFrappeGetDocList<{ name: string; default_price?: number }>('Consultation Type', {
-		fields: ['name', 'default_price'],
+	const { data: types } = useFrappeGetDocList<{ name: string; default_price?: number; type_name?: string; type_name_ar?: string }>('Consultation Type', {
+		fields: ['name', 'default_price', 'type_name', 'type_name_ar'],
+		filters: [['is_active', '=', 1]],
 		limit: 50,
 	})
 
@@ -127,8 +129,8 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 	}, [open, defaultDate, walkIn, initialQuery])
 
 	useEffect(() => {
-		const t = types?.find((x) => x.name === consultationType)
-		if (t?.default_price != null) setPrice(String(t.default_price))
+		const tItem = types?.find((x) => x.name === consultationType)
+		if (tItem?.default_price != null) setPrice(String(tItem.default_price))
 	}, [consultationType, types])
 
 	useEffect(() => {
@@ -185,7 +187,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 		}
 		if (matches.length && allowForceCreate && payload?.blocking) {
 			setDupes(payload || { blocking: true, matches: {} })
-			throw new Error('Possible duplicate found — select an existing patient.')
+			throw new Error(t("Possible duplicate found — select an existing patient."))
 		}
 
 		const created = unwrapMessage<string>(
@@ -197,7 +199,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 				},
 			})
 		)
-		if (!created) throw new Error('Could not create patient')
+		if (!created) throw new Error(t("Could not create patient"))
 		return created
 	}
 
@@ -217,24 +219,24 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 			.map((c) => `${c.patient_name || c.name} @ ${String(c.appointment_time || '').slice(0, 5)}`)
 			.join(', ')
 		const ok = await confirm({
-			title: 'Schedule conflict',
+			title: t("Schedule conflict"),
 			message: (
 				<div className="space-y-2">
 					<p>
-						This slot overlaps {conflicts.length} existing appointment{conflicts.length > 1 ? 's' : ''}:
+						{t("This slot overlaps")} {conflicts.length} {t("existing appointment")}{conflicts.length > 1 ? 's' : ''}:
 					</p>
 					<p className="rounded-lg bg-surface-muted px-3 py-2 text-brand-deep">
 						{labels}
 						{conflicts.length > 3 ? '…' : ''}
 					</p>
-					<p>Book anyway?</p>
+					<p>{t("Book anyway?")}</p>
 				</div>
 			),
-			confirmLabel: 'Book anyway',
-			cancelLabel: 'Pick another time',
+			confirmLabel: t("Book anyway"),
+			cancelLabel: t("Pick another time"),
 			tone: 'accent',
 		})
-		if (!ok) throw new Error('Booking cancelled — schedule conflict')
+		if (!ok) throw new Error(t("Booking cancelled — schedule conflict"))
 	}
 
 	async function submit(allowForceCreate = forceCreate) {
@@ -285,7 +287,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 				{success ? <div className="nb-alert-success">{success}</div> : null}
 
 				<section>
-					<p className="nb-label mb-2">Patient</p>
+					<p className="nb-label mb-2">{t("Patient")}</p>
 					{patient ? (
 						<div className="flex items-center justify-between rounded-lg border border-surface-line bg-surface-muted px-3 py-2">
 							<div>
@@ -293,14 +295,14 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 								<p className="text-sm text-ink/55">{patient.mobile}</p>
 							</div>
 							<button type="button" className="nb-btn-ghost !py-1" onClick={() => setPatient(null)}>
-								Change
+								{t("Change")}
 							</button>
 						</div>
 					) : (
 						<>
 							<input
 								className="nb-input"
-								placeholder="Search name / phone"
+								placeholder={t("Search name / phone")}
 								value={query}
 								onChange={(e) => setQuery(e.target.value)}
 							/>
@@ -310,7 +312,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 										<li key={hit.name}>
 											<button
 												type="button"
-												className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface-muted"
+												className="flex w-full flex-col items-start px-3 py-2 text-start hover:bg-surface-muted"
 												onClick={() => selectPatient(hit)}
 											>
 												<span className="font-medium">{hit.patient_name || hit.name}</span>
@@ -321,13 +323,13 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 								</ul>
 							) : query.trim() ? (
 								<p className="mt-2 text-sm text-ink/55">
-									No match in the register. Fill the fields below to create the patient and continue.
+									{t("No match in the register. Fill the fields below to create the patient and continue.")}
 								</p>
 							) : null}
 							<div className="mt-3 grid gap-2 sm:grid-cols-2">
 								<input
 									className="nb-input"
-									placeholder="New patient first name"
+									placeholder={t("New patient first name")}
 									value={firstName}
 									onChange={(e) => {
 										setFirstName(e.target.value)
@@ -337,7 +339,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 								/>
 								<input
 									className="nb-input"
-									placeholder="Mobile"
+									placeholder={t("Mobile")}
 									value={mobile}
 									onChange={(e) => {
 										setMobile(e.target.value)
@@ -352,19 +354,19 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 					{!patient && dupeList.length ? (
 						<div className="mt-3 rounded-lg border border-accent/25 bg-accent/5 p-3">
 							<p className="text-sm font-medium text-ink">
-								{dupes?.blocking ? 'Matching patients found' : 'Similar patients found'}
+								{dupes?.blocking ? t("Matching patients found") : t("Similar patients found")}
 							</p>
 							<p className="mt-1 text-xs text-ink/55">
 								{dupes?.blocking
-									? 'Select an existing patient to continue.'
-									: 'Select an existing patient, or create a new one anyway.'}
+									? t("Select an existing patient to continue.")
+									: t("Select an existing patient, or create a new one anyway.")}
 							</p>
 							<ul className="mt-2 max-h-36 space-y-1 overflow-auto">
 								{dupeList.map((row) => (
 									<li key={row.name}>
 										<button
 											type="button"
-											className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-paper"
+											className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-start text-sm hover:bg-paper"
 											onClick={() => selectPatient(row)}
 										>
 											<span className="font-medium">{row.patient_name || row.name}</span>
@@ -383,7 +385,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 									}}
 									disabled={busy}
 								>
-									Create new anyway
+									{t("Create new anyway")}
 								</button>
 							) : null}
 						</div>
@@ -392,9 +394,9 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 
 				<section className="grid gap-3 sm:grid-cols-2">
 					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Clinic</span>
+						<span className="mb-1 block font-medium">{t("Clinic")}</span>
 						<select className="nb-input" value={clinic} onChange={(e) => setClinic(e.target.value)}>
-							<option value="">Select…</option>
+							<option value="">{t("Select…")}</option>
 							{(clinics || []).map((c) => (
 								<option key={c.name} value={c.name}>
 									{c.clinic_name || c.name}
@@ -403,9 +405,9 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 						</select>
 					</label>
 					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Doctor</span>
+						<span className="mb-1 block font-medium">{t("Doctor")}</span>
 						<select className="nb-input" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
-							<option value="">Select…</option>
+							<option value="">{t("Select…")}</option>
 							{(doctors || []).map((d) => (
 								<option key={d.name} value={d.name}>
 									{d.doctor_name || d.name}
@@ -414,28 +416,28 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 						</select>
 					</label>
 					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Consultation type</span>
+						<span className="mb-1 block font-medium">{t("Consultation type")}</span>
 						<select className="nb-input" value={consultationType} onChange={(e) => setConsultationType(e.target.value)}>
-							<option value="">Select…</option>
-							{(types || []).map((t) => (
-								<option key={t.name} value={t.name}>
-									{t.name}
+							<option value="">{t("Select…")}</option>
+							{(types || []).map((tItem) => (
+								<option key={tItem.name} value={tItem.name}>
+									{localized(tItem.type_name, tItem.type_name_ar) || tItem.name}
 								</option>
 							))}
 						</select>
 					</label>
 					<label className="block text-sm">
-						<span className="mb-1 block font-medium">Price (EGP)</span>
+						<span className="mb-1 block font-medium">{t("Price (EGP)")}</span>
 						<input className="nb-input" value={price} onChange={(e) => setPrice(e.target.value)} />
 					</label>
 					{!walkIn ? (
 						<>
 							<label className="block text-sm">
-								<span className="mb-1 block font-medium">Date</span>
+								<span className="mb-1 block font-medium">{t("Date")}</span>
 								<input type="date" className="nb-input" value={date} onChange={(e) => setDate(e.target.value)} />
 							</label>
 							<label className="block text-sm">
-								<span className="mb-1 block font-medium">Time</span>
+								<span className="mb-1 block font-medium">{t("Time")}</span>
 								<input
 									type="time"
 									className="nb-input"
@@ -446,10 +448,10 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 						</>
 					) : null}
 					<label className="block text-sm sm:col-span-2">
-						<span className="mb-1 block font-medium">Notes (optional)</span>
+						<span className="mb-1 block font-medium">{t("Notes (optional)")}</span>
 						<textarea
 							className="nb-input min-h-[72px] resize-y"
-							placeholder="Anything the doctor or next receptionist should know"
+							placeholder={t("Anything the doctor or next receptionist should know")}
 							value={notes}
 							onChange={(e) => setNotes(e.target.value)}
 						/>
@@ -458,10 +460,10 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 
 				<div className="flex justify-end gap-2 pt-2">
 					<button type="button" className="nb-btn-ghost" onClick={onClose} disabled={busy}>
-						Cancel
+						{t("Cancel")}
 					</button>
 					<button type="button" className="nb-btn-accent" disabled={!canSubmit || busy || !!success} onClick={() => void submit()}>
-						{busy ? 'Saving…' : walkIn ? 'Check in walk-in' : 'Book'}
+						{busy ? t("Saving…") : walkIn ? t("Check in walk-in") : t("Book")}
 					</button>
 				</div>
 			</div>

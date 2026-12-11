@@ -5,17 +5,59 @@
  "engine": "InnoDB",
  "field_order": [
   "clinic_name",
+  "clinic_name_ar",
+  "specialty",
   "column_break_1",
   "is_active",
+  "clinic_owner",
+  "default_language",
+  "currency",
   "section_contact",
   "phone",
+  "whatsapp_number",
   "email",
   "column_break_2",
+  "governorate",
+  "city",
   "address",
+  "map_url",
   "section_branding",
   "logo",
+  "brand_color",
   "column_break_3",
-  "stamp"
+  "stamp",
+  "print_header",
+  "print_footer",
+  "section_schedule",
+  "working_days",
+  "slot_minutes",
+  "column_break_sched",
+  "opening_time",
+  "closing_time",
+  "section_queue",
+  "require_payment_before_inside",
+  "allow_multiple_inside",
+  "doctor_can_call_next",
+  "reception_queue_alert_sound",
+  "column_break_queue",
+  "allow_shared_mobile",
+  "queue_link_extra_hours",
+  "investigation_upload_expiry_hours",
+  "section_whatsapp",
+  "whatsapp_enabled",
+  "reminder_hours_before",
+  "column_break_wa",
+  "no_show_recovery_enabled",
+  "no_show_cooldown_days",
+  "document_share_expiry_hours",
+  "section_subscription",
+  "plan",
+  "subscription_status",
+  "column_break_sub",
+  "trial_ends_on",
+  "subscription_ends_on",
+  "max_doctors",
+  "max_staff"
  ],
  "fields": [
   {
@@ -23,7 +65,20 @@
    "fieldtype": "Data",
    "label": "Clinic Name",
    "reqd": 1,
-   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "clinic_name_ar",
+   "fieldtype": "Data",
+   "label": "Clinic Name (Arabic)"
+  },
+  {
+   "fieldname": "specialty",
+   "fieldtype": "Select",
+   "label": "Specialty",
+   "options": "General Practice\nInternal Medicine\nPediatrics\nObstetrics & Gynecology\nDermatology\nDentistry\nOphthalmology\nENT\nOrthopedics\nCardiology\nNeurology\nPsychiatry\nUrology\nGastroenterology\nEndocrinology\nChest & Pulmonology\nNephrology\nPhysiotherapy\nNutrition\nGeneral Surgery\nPlastic Surgery\nOncology\nRheumatology\nRadiology\nLaboratory\nMulti-specialty\nOther",
+   "default": "General Practice",
    "in_list_view": 1
   },
   {
@@ -37,6 +92,26 @@
    "default": "1"
   },
   {
+   "fieldname": "clinic_owner",
+   "fieldtype": "Link",
+   "label": "Owner",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "default_language",
+   "fieldtype": "Select",
+   "label": "Default Language",
+   "options": "Arabic\nEnglish",
+   "default": "Arabic"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "default": "EGP"
+  },
+  {
    "fieldname": "section_contact",
    "fieldtype": "Section Break",
    "label": "Contact"
@@ -45,6 +120,12 @@
    "fieldname": "phone",
    "fieldtype": "Data",
    "label": "Phone",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "whatsapp_number",
+   "fieldtype": "Data",
+   "label": "WhatsApp Number",
    "options": "Phone"
   },
   {
@@ -58,19 +139,41 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "governorate",
+   "fieldtype": "Select",
+   "label": "Governorate",
+   "options": "\nCairo\nGiza\nAlexandria\nDakahlia\nRed Sea\nBeheira\nFayoum\nGharbia\nIsmailia\nMenofia\nMinya\nQaliubiya\nNew Valley\nSuez\nAswan\nAssiut\nBeni Suef\nPort Said\nDamietta\nSharkia\nSouth Sinai\nKafr El Sheikh\nMatrouh\nQena\nNorth Sinai\nSohag\nLuxor"
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City / Area"
+  },
+  {
    "fieldname": "address",
    "fieldtype": "Small Text",
    "label": "Address"
   },
   {
+   "fieldname": "map_url",
+   "fieldtype": "Data",
+   "label": "Map Link"
+  },
+  {
    "fieldname": "section_branding",
    "fieldtype": "Section Break",
-   "label": "Branding"
+   "label": "Branding",
+   "collapsible": 1
   },
   {
    "fieldname": "logo",
    "fieldtype": "Attach Image",
    "label": "Logo"
+  },
+  {
+   "fieldname": "brand_color",
+   "fieldtype": "Color",
+   "label": "Brand Color"
   },
   {
    "fieldname": "column_break_3",
@@ -80,11 +183,201 @@
    "fieldname": "stamp",
    "fieldtype": "Attach Image",
    "label": "Stamp"
+  },
+  {
+   "fieldname": "print_header",
+   "fieldtype": "Small Text",
+   "label": "Prescription Header Note"
+  },
+  {
+   "fieldname": "print_footer",
+   "fieldtype": "Small Text",
+   "label": "Prescription Footer Note"
+  },
+  {
+   "fieldname": "section_schedule",
+   "fieldtype": "Section Break",
+   "label": "Working Hours",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "working_days",
+   "fieldtype": "Data",
+   "label": "Working Days",
+   "default": "Sat,Sun,Mon,Tue,Wed,Thu",
+   "description": "Comma separated: Sat,Sun,Mon,Tue,Wed,Thu,Fri"
+  },
+  {
+   "fieldname": "slot_minutes",
+   "fieldtype": "Int",
+   "label": "Default Slot (Minutes)",
+   "default": "15"
+  },
+  {
+   "fieldname": "column_break_sched",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "opening_time",
+   "fieldtype": "Time",
+   "label": "Opening Time",
+   "default": "10:00:00"
+  },
+  {
+   "fieldname": "closing_time",
+   "fieldtype": "Time",
+   "label": "Closing Time",
+   "default": "22:00:00"
+  },
+  {
+   "fieldname": "section_queue",
+   "fieldtype": "Section Break",
+   "label": "Queue & Front Desk",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "require_payment_before_inside",
+   "fieldtype": "Check",
+   "label": "Require Payment Before Entering",
+   "default": "1",
+   "description": "Patient must pay at the desk before the doctor can call them in."
+  },
+  {
+   "fieldname": "allow_multiple_inside",
+   "fieldtype": "Check",
+   "label": "Allow Multiple Patients Inside Same Doctor",
+   "default": "0"
+  },
+  {
+   "fieldname": "doctor_can_call_next",
+   "fieldtype": "Check",
+   "label": "Doctor Can Call Next Patient",
+   "default": "1"
+  },
+  {
+   "fieldname": "reception_queue_alert_sound",
+   "fieldtype": "Check",
+   "label": "Reception Queue Alert Sound",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_queue",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allow_shared_mobile",
+   "fieldtype": "Check",
+   "label": "Allow Shared Family Mobile",
+   "default": "0"
+  },
+  {
+   "fieldname": "queue_link_extra_hours",
+   "fieldtype": "Int",
+   "label": "Queue Link Extra Hours",
+   "default": "6"
+  },
+  {
+   "fieldname": "investigation_upload_expiry_hours",
+   "fieldtype": "Int",
+   "label": "Investigation Upload Link Expiry (Hours)",
+   "default": "72"
+  },
+  {
+   "fieldname": "section_whatsapp",
+   "fieldtype": "Section Break",
+   "label": "WhatsApp Automation",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "whatsapp_enabled",
+   "fieldtype": "Check",
+   "label": "Enable WhatsApp Messaging",
+   "default": "0"
+  },
+  {
+   "fieldname": "reminder_hours_before",
+   "fieldtype": "Int",
+   "label": "Reminder Hours Before",
+   "default": "24"
+  },
+  {
+   "fieldname": "column_break_wa",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "no_show_recovery_enabled",
+   "fieldtype": "Check",
+   "label": "Send No-show Recovery Message",
+   "default": "1"
+  },
+  {
+   "fieldname": "no_show_cooldown_days",
+   "fieldtype": "Int",
+   "label": "No-show Cooldown (Days)",
+   "default": "7"
+  },
+  {
+   "fieldname": "document_share_expiry_hours",
+   "fieldtype": "Int",
+   "label": "Document Share Expiry (Hours)",
+   "default": "72"
+  },
+  {
+   "fieldname": "section_subscription",
+   "fieldtype": "Section Break",
+   "label": "Subscription",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Select",
+   "label": "Plan",
+   "options": "Trial\nStarter\nProfessional\nEnterprise",
+   "default": "Trial",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "subscription_status",
+   "fieldtype": "Select",
+   "label": "Subscription Status",
+   "options": "Trial\nActive\nPast Due\nSuspended\nCancelled",
+   "default": "Trial",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_sub",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "trial_ends_on",
+   "fieldtype": "Date",
+   "label": "Trial Ends On"
+  },
+  {
+   "fieldname": "subscription_ends_on",
+   "fieldtype": "Date",
+   "label": "Subscription Ends On"
+  },
+  {
+   "fieldname": "max_doctors",
+   "fieldtype": "Int",
+   "label": "Max Doctors",
+   "default": "0",
+   "description": "0 = unlimited"
+  },
+  {
+   "fieldname": "max_staff",
+   "fieldtype": "Int",
+   "label": "Max Staff Users",
+   "default": "0",
+   "description": "0 = unlimited"
   }
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 00:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Clinic",
@@ -104,14 +397,14 @@
   },
   {
    "role": "Nobatgy Clinic Admin",
-   "create": 1,
+   "create": 0,
    "read": 1,
    "write": 1,
    "delete": 0,
-   "export": 1,
    "print": 1,
-   "email": 1,
    "report": 1,
+   "export": 1,
+   "email": 1,
    "share": 0
   },
   {
@@ -120,10 +413,10 @@
    "read": 1,
    "write": 0,
    "delete": 0,
-   "export": 0,
    "print": 1,
+   "report": 1,
+   "export": 0,
    "email": 0,
-   "report": 0,
    "share": 0
   },
   {
@@ -132,10 +425,10 @@
    "read": 1,
    "write": 0,
    "delete": 0,
-   "export": 0,
    "print": 1,
+   "report": 1,
+   "export": 0,
    "email": 0,
-   "report": 0,
    "share": 0
   }
  ],
@@ -144,8 +437,10 @@
  "sort_order": "DESC",
  "states": [],
  "track_changes": 1,
- "autoname": "field:clinic_name",
- "naming_rule": "By fieldname",
+ "autoname": "format:CLN-{#####}",
+ "naming_rule": "Expression",
  "title_field": "clinic_name",
- "search_fields": "clinic_name,phone"
+ "show_title_field_in_link": 1,
+ "search_fields": "clinic_name,clinic_name_ar,phone",
+ "image_field": "logo"
 }

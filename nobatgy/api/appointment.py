@@ -9,6 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, get_timedelta
 
+from nobatgy import tenancy
+
 DEFAULT_DURATION_MINUTES = 30
 INACTIVE_QUEUE = ("Cancelled", "No-show")
 
@@ -17,6 +19,7 @@ def _require_reception() -> None:
 	roles = set(frappe.get_roles())
 	if not roles.intersection({"System Manager", "Nobatgy Receptionist", "Nobatgy Clinic Admin"}):
 		frappe.throw(_("Only reception staff can update appointments"), frappe.PermissionError)
+	tenancy.require_clinic()
 
 
 def _duration_minutes(consultation_type: str | None) -> int:
@@ -44,6 +47,8 @@ def check_appointment_conflicts(
 	"""Return same-doctor/date appointments whose time windows overlap."""
 	if not doctor or not appointment_date or appointment_time in (None, ""):
 		return []
+	clinic = tenancy.require_clinic()
+	tenancy.assert_same_clinic("Doctor", doctor, clinic)
 
 	start = _time_to_minutes(appointment_time)
 	if start is None:
@@ -51,6 +56,7 @@ def check_appointment_conflicts(
 	end = start + _duration_minutes(consultation_type)
 
 	filters: dict = {
+		"clinic": clinic,
 		"doctor": doctor,
 		"appointment_date": appointment_date,
 		"queue_status": ["not in", list(INACTIVE_QUEUE)],
@@ -67,6 +73,7 @@ def check_appointment_conflicts(
 			"patient_name",
 			"appointment_time",
 			"consultation_type",
+			"consultation_type_name",
 			"queue_status",
 			"queue_number",
 		],
@@ -99,7 +106,7 @@ def update_appointment(
 ) -> dict:
 	"""Reception edit/reschedule. Returns conflicts unless force=1."""
 	_require_reception()
-	doc = frappe.get_doc("Appointment", appointment)
+	doc = tenancy.get_tenant_doc("Appointment", appointment)
 
 	old_doctor = doc.doctor
 	old_date = str(doc.appointment_date) if doc.appointment_date else None

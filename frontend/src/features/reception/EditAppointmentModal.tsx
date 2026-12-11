@@ -3,6 +3,7 @@ import { useConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { errMessage, unwrapMessage, useFrappeGetDoc, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 
+import { localized, t } from '@/lib/i18n'
 type AppointmentDoc = {
 	name: string
 	patient?: string
@@ -52,8 +53,9 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 		filters: [['status', '=', 'Active']],
 		limit: 50,
 	})
-	const { data: types } = useFrappeGetDocList<{ name: string; default_price?: number }>('Consultation Type', {
-		fields: ['name', 'default_price'],
+	const { data: types } = useFrappeGetDocList<{ name: string; default_price?: number; type_name?: string; type_name_ar?: string }>('Consultation Type', {
+		fields: ['name', 'default_price', 'type_name', 'type_name_ar'],
+		filters: [['is_active', '=', 1]],
 		limit: 50,
 	})
 
@@ -73,8 +75,8 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 	useEffect(() => {
 		if (!baseline) return
 		if (consultationType && consultationType !== baseline.consultation_type) {
-			const t = types?.find((x) => x.name === consultationType)
-			if (t?.default_price != null) setPrice(String(t.default_price))
+			const tItem = types?.find((x) => x.name === consultationType)
+			if (tItem?.default_price != null) setPrice(String(tItem.default_price))
 		}
 	}, [consultationType, types, baseline])
 
@@ -91,10 +93,10 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 
 			if (scheduleChanged) {
 				const ok = await confirm({
-					title: 'Confirm reschedule',
-					message: 'Doctor, date, or time will change. Save this reschedule?',
-					confirmLabel: 'Save reschedule',
-					cancelLabel: 'Keep editing',
+					title: t("Confirm reschedule"),
+					message: t("Doctor, date, or time will change. Save this reschedule?"),
+					confirmLabel: t("Save reschedule"),
+					cancelLabel: t("Keep editing"),
 					tone: 'brand',
 				})
 				if (!ok) return
@@ -120,24 +122,24 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 					.map((c) => `${c.patient_name || c.name} @ ${String(c.appointment_time || '').slice(0, 5)}`)
 					.join(', ')
 				const proceed = await confirm({
-					title: 'Schedule conflict',
+					title: t("Schedule conflict"),
 					message: (
 						<div className="space-y-2">
 							<p>
-								This overlaps {res.conflicts.length} appointment{res.conflicts.length > 1 ? 's' : ''}:
+								{t("This overlaps")} {res.conflicts.length} appointment{res.conflicts.length > 1 ? 's' : ''}:
 							</p>
 							<p className="rounded-lg bg-surface-muted px-3 py-2 text-brand-deep">{labels}</p>
-							<p>Save anyway?</p>
+							<p>{t("Save anyway?")}</p>
 						</div>
 					),
-					confirmLabel: 'Save anyway',
-					cancelLabel: 'Keep editing',
+					confirmLabel: t("Save anyway"),
+					cancelLabel: t("Keep editing"),
 					tone: 'accent',
 				})
 				if (!proceed) return
 				res = unwrapMessage(await updateAppointment({ ...payload, force: 1 }))
 				if (res && res.saved === false) {
-					setError('Could not save over conflicting appointments')
+					setError(t("Could not save over conflicting appointments"))
 					return
 				}
 			}
@@ -153,8 +155,8 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 
 	return (
 		<>
-		<Modal open={open} onClose={onClose} title="Edit appointment" wide>
-			{isLoading ? <p className="text-sm text-ink/55">Loading…</p> : null}
+		<Modal open={open} onClose={onClose} title={t("Edit appointment")} wide>
+			{isLoading ? <p className="text-sm text-ink/55">{t("Loading…")}</p> : null}
 			{loadError ? <p className="text-sm text-accent">{errMessage(loadError)}</p> : null}
 
 			{data ? (
@@ -168,9 +170,9 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 
 					<section className="grid gap-3 sm:grid-cols-2">
 						<label className="block text-sm">
-							<span className="mb-1 block font-medium">Doctor</span>
+							<span className="mb-1 block font-medium">{t("Doctor")}</span>
 							<select className="nb-input" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
-								<option value="">Select…</option>
+								<option value="">{t("Select…")}</option>
 								{(doctors || []).map((d) => (
 									<option key={d.name} value={d.name}>
 										{d.doctor_name || d.name}
@@ -179,26 +181,26 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 							</select>
 						</label>
 						<label className="block text-sm">
-							<span className="mb-1 block font-medium">Consultation type</span>
+							<span className="mb-1 block font-medium">{t("Consultation type")}</span>
 							<select
 								className="nb-input"
 								value={consultationType}
 								onChange={(e) => setConsultationType(e.target.value)}
 							>
-								<option value="">Select…</option>
-								{(types || []).map((t) => (
-									<option key={t.name} value={t.name}>
-										{t.name}
+								<option value="">{t("Select…")}</option>
+								{(types || []).map((tItem) => (
+									<option key={tItem.name} value={tItem.name}>
+										{localized(tItem.type_name, tItem.type_name_ar) || tItem.name}
 									</option>
 								))}
 							</select>
 						</label>
 						<label className="block text-sm">
-							<span className="mb-1 block font-medium">Date</span>
+							<span className="mb-1 block font-medium">{t("Date")}</span>
 							<input type="date" className="nb-input" value={date} onChange={(e) => setDate(e.target.value)} />
 						</label>
 						<label className="block text-sm">
-							<span className="mb-1 block font-medium">Time</span>
+							<span className="mb-1 block font-medium">{t("Time")}</span>
 							<input
 								type="time"
 								className="nb-input"
@@ -207,26 +209,26 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 							/>
 						</label>
 						<label className="block text-sm">
-							<span className="mb-1 block font-medium">Price (EGP)</span>
+							<span className="mb-1 block font-medium">{t("Price (EGP)")}</span>
 							<input className="nb-input" value={price} onChange={(e) => setPrice(e.target.value)} />
 						</label>
 						<label className="block text-sm sm:col-span-2">
-							<span className="mb-1 block font-medium">Notes</span>
+							<span className="mb-1 block font-medium">{t("Notes")}</span>
 							<textarea className="nb-input min-h-[72px] resize-y" value={notes} onChange={(e) => setNotes(e.target.value)} />
 						</label>
 					</section>
 
 					<label className="flex items-center gap-2 text-sm">
 						<input type="checkbox" checked={notifyPatient} onChange={(e) => setNotifyPatient(e.target.checked)} />
-						<span>Notify patient by WhatsApp about this change</span>
+						<span>{t("Notify patient by WhatsApp about this change")}</span>
 					</label>
 
 					<div className="flex justify-end gap-2 pt-1">
 						<button type="button" className="nb-btn-ghost" onClick={onClose} disabled={busy}>
-							Cancel
+							{t("Cancel")}
 						</button>
 						<button type="button" className="nb-btn-accent" disabled={busy || !doctor || !date} onClick={() => void save()}>
-							{busy ? 'Saving…' : 'Save changes'}
+							{busy ? t("Saving…") : t("Save changes")}
 						</button>
 					</div>
 				</div>

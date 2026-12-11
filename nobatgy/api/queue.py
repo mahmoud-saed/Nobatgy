@@ -9,6 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, today
 
+from nobatgy import tenancy
+
 QUEUE_STATUSES = ("Booked", "Waiting", "Inside", "Done", "Cancelled", "No-show")
 ALLOWED_TRANSITIONS = {
 	"Booked": {"Waiting", "Cancelled", "No-show"},
@@ -31,22 +33,31 @@ def _require_reception() -> None:
 	roles = set(frappe.get_roles())
 	if not roles.intersection({"System Manager", "Nobatgy Receptionist", "Nobatgy Clinic Admin"}):
 		frappe.throw(_("Only reception staff can change the patient queue"), frappe.PermissionError)
+	tenancy.require_clinic()
+
+
+def _require_staff_member() -> None:
+	roles = set(frappe.get_roles())
+	if not roles.intersection(
+		{"System Manager", "Nobatgy Receptionist", "Nobatgy Clinic Admin", "Nobatgy Doctor"}
+	):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	tenancy.require_clinic()
 
 
 def _doctor_for_user() -> str | None:
-	return frappe.db.get_value("Doctor", {"user": frappe.session.user, "status": "Active"}, "name")
+	return tenancy.current_doctor()
 
 
 def doctor_queue_control_enabled() -> bool:
-	value = frappe.db.get_single_value("Clinic Settings", "doctor_can_call_next")
-	# Default on when unset so clinics get the feature after deploy.
-	return value is None or bool(int(value))
+	return tenancy.clinic_flag("doctor_can_call_next")
 
 
 def _require_doctor_queue_actor(appointment_doctor: str | None = None) -> str | None:
+	tenancy.require_clinic()
 	if not doctor_queue_control_enabled():
 		frappe.throw(
-			_("Doctor queue control is disabled in Clinic Settings"),
+			_("Doctor queue control is disabled in clinic settings"),
 			frappe.PermissionError,
 		)
 
@@ -71,8 +82,10 @@ def _apply_queue_status(doc, queue_status: str) -> None:
 
 	if queue_status == "Inside":
 		_ensure_single_inside(doc)
-		# Clinic rule: patient pays at the desk before entering the doctor session
-		if (doc.payment_status or "Unpaid") != "Paid":
+		# Clinic rule (configurable): patient pays at the desk before entering the session
+		if tenancy.clinic_flag("require_payment_before_inside", doc.clinic) and (
+			doc.payment_status or "Unpaid"
+		) != "Paid":
 			frappe.throw(_("Collect payment before starting the session"))
 
 	doc.queue_status = queue_status
@@ -108,8 +121,9 @@ def _apply_queue_status(doc, queue_status: str) -> None:
 @frappe.whitelist()
 def get_reception_board(doctor: str | None = None, on_date: str | None = None) -> list[dict]:
 	"""Daily reception dashboard rows for the given date (default today)."""
+	_require_staff_member()
 	on_date = on_date or today()
-	filters: dict = {"appointment_date": on_date}
+	filters: dict = tenancy.tenant_filters({"appointment_date": on_date})
 	if doctor:
 		filters["doctor"] = doctor
 
@@ -125,6 +139,7 @@ def get_reception_board(doctor: str | None = None, on_date: str | None = None) -
 			"appointment_date",
 			"appointment_time",
 			"consultation_type",
+			"consultation_type_name",
 			"consultation_price",
 			"payment_method",
 			"payment_status",
@@ -206,7 +221,7 @@ def set_queue_status(appointment: str, queue_status: str) -> dict:
 	if queue_status not in QUEUE_STATUSES:
 		frappe.throw(_("Invalid queue status: {0}").format(queue_status))
 
-	doc = frappe.get_doc("Appointment", appointment)
+	doc = tenancy.get_tenant_doc("Appointment", appointment)
 	roles = set(frappe.get_roles())
 	is_reception = bool(
 		roles.intersection({"System Manager", "Nobatgy Receptionist", "Nobatgy Clinic Admin"})
@@ -240,7 +255,7 @@ def update_appointment_payment(
 ) -> dict:
 	"""Reception payment update — status, method, discounts, and amount paid."""
 	_require_reception()
-	doc = frappe.get_doc("Appointment", appointment)
+	doc = tenancy.get_tenant_doc("Appointment", appointment)
 
 	if payment_method is not None:
 		doc.payment_method = payment_method
@@ -277,13 +292,13 @@ def set_payment_status(appointment: str, payment_status: str) -> dict:
 
 
 def _ensure_single_inside(doc) -> None:
-	allow_multiple = frappe.db.get_single_value("Clinic Settings", "allow_multiple_inside")
-	if allow_multiple:
+	if tenancy.clinic_flag("allow_multiple_inside", doc.clinic):
 		return
 
 	existing = frappe.get_all(
 		"Appointment",
 		filters={
+			"clinic": doc.clinic,
 			"doctor": doc.doctor,
 			"appointment_date": doc.appointment_date,
 			"queue_status": "Inside",
@@ -295,7 +310,7 @@ def _ensure_single_inside(doc) -> None:
 	if existing:
 		frappe.throw(
 			_(
-				"Doctor already has patient {0} Inside. Finish that visit first, or enable multiple Inside in Clinic Settings."
+				"Doctor already has patient {0} Inside. Finish that visit first, or enable multiple Inside in clinic settings."
 			).format(existing[0])
 		)
 
@@ -303,12 +318,13 @@ def _ensure_single_inside(doc) -> None:
 @frappe.whitelist()
 def get_doctor_board() -> dict:
 	"""Current Inside patient + waiting + completed today for the logged-in doctor."""
+	clinic = tenancy.require_clinic()
 	doctor = _doctor_for_user()
 	roles = set(frappe.get_roles())
 	if not doctor and not roles.intersection({"System Manager", "Nobatgy Clinic Admin"}):
 		frappe.throw(_("No Doctor profile linked to your user"), frappe.PermissionError)
 
-	filters_base: dict = {"appointment_date": today()}
+	filters_base: dict = {"clinic": clinic, "appointment_date": today()}
 	if doctor:
 		filters_base["doctor"] = doctor
 
@@ -319,6 +335,7 @@ def get_doctor_board() -> dict:
 		"queue_number",
 		"appointment_time",
 		"consultation_type",
+		"consultation_type_name",
 		"doctor",
 		"clinic",
 	]
@@ -332,6 +349,7 @@ def get_doctor_board() -> dict:
 			"patient_name",
 			"patient_mobile",
 			"consultation_type",
+			"consultation_type_name",
 			"consultation_price",
 			"payment_status",
 			"amount_due",
@@ -394,7 +412,7 @@ def get_doctor_board() -> dict:
 		"remaining": booked_n + waiting_n + inside_n,
 	}
 
-	note_filters: dict = {}
+	note_filters: dict = {"clinic": clinic}
 	if doctor:
 		note_filters["doctor"] = doctor
 	recent_notes = frappe.get_all(
@@ -413,16 +431,15 @@ def get_doctor_board() -> dict:
 		"summary": summary,
 		"recent_notes": recent_notes,
 		"doctor_can_call_next": doctor_queue_control_enabled(),
-		"allow_multiple_inside": bool(
-			int(frappe.db.get_single_value("Clinic Settings", "allow_multiple_inside") or 0)
-		),
+		"allow_multiple_inside": tenancy.clinic_flag("allow_multiple_inside", clinic),
+		"require_payment_before_inside": tenancy.clinic_flag("require_payment_before_inside", clinic),
 	}
 
 
 @frappe.whitelist()
 def doctor_call_patient(appointment: str) -> dict:
 	"""Doctor picks a Waiting patient and moves them Inside."""
-	doc = frappe.get_doc("Appointment", appointment)
+	doc = tenancy.get_tenant_doc("Appointment", appointment)
 	_require_doctor_queue_actor(doc.doctor)
 
 	if doc.queue_status != "Waiting":
@@ -440,7 +457,7 @@ def doctor_call_patient(appointment: str) -> dict:
 def doctor_call_next() -> dict:
 	"""Call the next Waiting patient (lowest queue number) for this doctor."""
 	doctor = _require_doctor_queue_actor()
-	filters: dict = {"appointment_date": today(), "queue_status": "Waiting"}
+	filters: dict = tenancy.tenant_filters({"appointment_date": today(), "queue_status": "Waiting"})
 	if doctor:
 		filters["doctor"] = doctor
 
@@ -463,10 +480,10 @@ def doctor_finish_current(appointment: str | None = None) -> dict:
 	doctor = _require_doctor_queue_actor()
 
 	if appointment:
-		doc = frappe.get_doc("Appointment", appointment)
+		doc = tenancy.get_tenant_doc("Appointment", appointment)
 		_require_doctor_queue_actor(doc.doctor)
 	else:
-		filters: dict = {"appointment_date": today(), "queue_status": "Inside"}
+		filters: dict = tenancy.tenant_filters({"appointment_date": today(), "queue_status": "Inside"})
 		if doctor:
 			filters["doctor"] = doctor
 		rows = frappe.get_all("Appointment", filters=filters, pluck="name", limit_page_length=1)
@@ -484,7 +501,7 @@ def doctor_finish_current(appointment: str | None = None) -> dict:
 @frappe.whitelist()
 def doctor_send_back_to_waiting(appointment: str) -> dict:
 	"""Doctor returns an Inside patient to Waiting (e.g. stepped out)."""
-	doc = frappe.get_doc("Appointment", appointment)
+	doc = tenancy.get_tenant_doc("Appointment", appointment)
 	_require_doctor_queue_actor(doc.doctor)
 	if doc.queue_status != "Inside":
 		frappe.throw(_("Only an Inside patient can be sent back to Waiting"))

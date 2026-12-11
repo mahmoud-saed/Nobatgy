@@ -147,7 +147,7 @@ def _ensure_user(*, email: str, first_name: str, last_name: str, roles: list[str
 
 
 def _ensure_doctor(clinic: str, user: str) -> str:
-	name = frappe.db.get_value("Doctor", {"user": user}, "name")
+	name = frappe.db.get_value("Doctor", {"user": user, "clinic": clinic}, "name")
 	if not name:
 		name = frappe.db.get_value("Doctor", {"doctor_name": "Dr. Sara Hassan"}, "name")
 	if name:
@@ -273,9 +273,9 @@ def _ensure_patients(clinic: str, patient_user: str) -> dict[str, str]:
 	for spec in specs:
 		existing = None
 		if spec["email"]:
-			existing = frappe.db.get_value("Patient", {"email": spec["email"]}, "name")
+			existing = frappe.db.get_value("Patient", {"email": spec["email"], "clinic": clinic}, "name")
 		if not existing:
-			existing = frappe.db.get_value("Patient", {"mobile": spec["mobile"]}, "name")
+			existing = frappe.db.get_value("Patient", {"mobile": spec["mobile"], "clinic": clinic}, "name")
 		payload = {
 			"first_name": spec["first_name"],
 			"last_name": spec["last_name"],
@@ -393,7 +393,7 @@ def _enrich_sparse_patients(clinic: str) -> None:
 	"""Fill empty demographics on walk-in style patients with realistic clinic data."""
 	rows = frappe.get_all(
 		"Patient",
-		filters={"status": "Active"},
+		filters={"status": "Active", "clinic": clinic},
 		fields=[
 			"name",
 			"first_name",

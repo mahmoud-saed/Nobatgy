@@ -8,6 +8,7 @@ import { errMessage, unwrapMessage, useFrappeEventListener, useFrappeGetCall, us
 import { egp, todayISO } from '@/lib/format'
 import type { DoctorBoard, DoctorQueueRow, VisitCompletionStatus } from '@/lib/types'
 
+import { t } from '@/lib/i18n'
 function formatTime(value?: string) {
 	if (!value) return '—'
 	const m = String(value).match(/^(\d{1,2}):(\d{2})/)
@@ -48,8 +49,8 @@ function noteDateLabel(value?: string): string {
 
 function NoteStatusPill({ status }: { status?: string }) {
 	const s = String(status || 'Draft')
-	if (s === 'Approved') return <SoftBadge tone="muted">{s}</SoftBadge>
-	return <SoftBadge tone="accent">{s}</SoftBadge>
+	if (s === 'Approved') return <SoftBadge tone="muted">{t(s)}</SoftBadge>
+	return <SoftBadge tone="accent">{t(s)}</SoftBadge>
 }
 
 function SummaryGlance({
@@ -60,11 +61,11 @@ function SummaryGlance({
 	onFocusWaiting?: () => void
 }) {
 	const tiles = [
-		{ label: 'Scheduled', count: summary.scheduled, countClass: 'text-brand', action: undefined as (() => void) | undefined },
-		{ label: 'Waiting', count: summary.waiting, countClass: 'text-accent', action: onFocusWaiting },
-		{ label: 'Inside', count: summary.inside, countClass: 'text-brand-deep', action: undefined },
-		{ label: 'Done', count: summary.done, countClass: 'text-success', action: undefined },
-		{ label: 'Remaining', count: summary.remaining, countClass: 'text-ink/80', action: undefined },
+		{ label: t("Scheduled"), count: summary.scheduled, countClass: 'text-brand', action: undefined as (() => void) | undefined },
+		{ label: t("Waiting"), count: summary.waiting, countClass: 'text-accent', action: onFocusWaiting },
+		{ label: t("Inside"), count: summary.inside, countClass: 'text-brand-deep', action: undefined },
+		{ label: t("Done"), count: summary.done, countClass: 'text-success', action: undefined },
+		{ label: t("Remaining"), count: summary.remaining, countClass: 'text-ink/80', action: undefined },
 	]
 	return (
 		<div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -138,14 +139,14 @@ export function DoctorPage() {
 	async function onSendBack(appointment: string, patientName?: string) {
 		const name = patientName || 'this patient'
 		const ok = await confirm({
-			title: 'Send back to waiting',
+			title: t("Send back to waiting"),
 			message: (
 				<p>
-					Send <span className="font-semibold text-brand-deep">{name}</span> back to the waiting queue?
+					{t("Send")} <span className="font-semibold text-brand-deep">{name}</span> {t("back to the waiting queue?")}
 				</p>
 			),
-			confirmLabel: 'Send back',
-			cancelLabel: 'Keep inside',
+			confirmLabel: t("Send back"),
+			cancelLabel: t("Keep inside"),
 			tone: 'brand',
 		})
 		if (!ok) return
@@ -163,21 +164,21 @@ export function DoctorPage() {
 			if (status?.draft_notes?.length) draftBits.push(`${status.draft_notes.length} draft note(s)`)
 			if (status?.draft_prescriptions?.length) draftBits.push(`${status.draft_prescriptions.length} draft prescription(s)`)
 			const ok = await confirm({
-				title: 'Finish visit',
+				title: t("Finish visit"),
 				message: draftBits.length ? (
 					<div className="space-y-2">
 						<p>
-							Still open for <span className="font-semibold text-brand-deep">{name}</span>: {draftBits.join(' and ')}.
+							{t("Still open for")} <span className="font-semibold text-brand-deep">{name}</span>: {draftBits.join(' and ')}.
 						</p>
-						<p>Finish the visit anyway? Drafts will stay as drafts.</p>
+						<p>{t("Finish the visit anyway? Drafts will stay as drafts.")}</p>
 					</div>
 				) : (
 					<p>
-						Mark the visit for <span className="font-semibold text-brand-deep">{name}</span> as done?
+						{t("Mark the visit for")} <span className="font-semibold text-brand-deep">{name}</span> {t("as done?")}
 					</p>
 				),
-				confirmLabel: 'Finish visit',
-				cancelLabel: 'Not yet',
+				confirmLabel: t("Finish visit"),
+				cancelLabel: t("Not yet"),
 				tone: 'accent',
 			})
 			if (!ok) return
@@ -199,21 +200,21 @@ export function DoctorPage() {
 		<div>
 			{confirmDialog}
 			<PageHeader
-				eyebrow="Today"
-				title="Consulting"
-				subtitle="Current patient, waiting queue, and recent notes"
+				eyebrow={t("Today")}
+				title={t("Consulting")}
+				subtitle={t("Current patient, waiting queue, and recent notes")}
 				actions={
 					<>
 						{canCallNext ? (
 							<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void onCallNext()}>
-								Call next
+								{t("Call next")}
 								{nextWaiting?.patient_name ? (
 									<span className="hidden sm:inline"> · {nextWaiting.patient_name}</span>
 								) : null}
 							</button>
 						) : null}
 						<button type="button" className="nb-btn-ghost" onClick={() => void mutate()}>
-							Refresh
+							{t("Refresh")}
 						</button>
 					</>
 				}
@@ -221,8 +222,7 @@ export function DoctorPage() {
 
 			{!queueControl ? (
 				<div className="mb-4 nb-alert-info">
-					Reception controls the queue. Enable “Doctor Can Call Next Patient” in Clinic Settings to call, finish, or send
-					back from here.
+					{t("Reception controls the queue. Enable “Doctor Can Call Next Patient” in Clinic Settings to call, finish, or send back from here.")}
 				</div>
 			) : null}
 
@@ -241,7 +241,7 @@ export function DoctorPage() {
 					<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
 						<div className="flex min-w-0 flex-col gap-4">
 							<section className="nb-panel p-5 sm:p-6">
-								<p className="nb-label">Current patient</p>
+								<p className="nb-label">{t("Current patient")}</p>
 								{data.current ? (
 									<>
 										<div className="mt-2 flex flex-wrap items-center gap-2.5">
@@ -261,7 +261,7 @@ export function DoctorPage() {
 											<span className="text-ink/30" aria-hidden>
 												·
 											</span>
-											<span>{data.current.consultation_type || 'Visit'}</span>
+											<span>{t(data.current.consultation_type_name || data.current.consultation_type || 'Visit')}</span>
 											<span className="text-ink/30" aria-hidden>
 												·
 											</span>
@@ -274,7 +274,7 @@ export function DoctorPage() {
 										<div className="mt-5 flex flex-wrap gap-2">
 											<Link className="nb-btn-primary" to={`/doctor/consult/${data.current.name}`}>
 												<IconPencil size={16} />
-												Open consultation
+												{t("Open consultation")}
 											</Link>
 											{queueControl ? (
 												<>
@@ -285,7 +285,7 @@ export function DoctorPage() {
 														onClick={() => void onFinish(data.current!.name, data.current!.patient_name)}
 													>
 														<IconCheck size={16} />
-														Finish visit
+														{t("Finish visit")}
 													</button>
 													<button
 														type="button"
@@ -294,23 +294,23 @@ export function DoctorPage() {
 														onClick={() => void onSendBack(data.current!.name, data.current!.patient_name)}
 													>
 														<IconArrowLeft size={16} />
-														Send back
+														{t("Send back")}
 													</button>
 												</>
 											) : null}
 											<Link className="nb-btn-ghost" to={`/patients/${data.current.patient}`}>
 												<IconUser size={16} />
-												Patient profile
+												{t("Patient profile")}
 											</Link>
 										</div>
 									</>
 								) : (
 									<>
-										<p className="mt-3 text-ink/55">No one inside. Call the next waiting patient when ready.</p>
+										<p className="mt-3 text-ink/55">{t("No one inside. Call the next waiting patient when ready.")}</p>
 										{queueControl && canCallNext ? (
 											<div className="mt-4">
 												<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void onCallNext()}>
-													Call next
+													{t("Call next")}
 													{nextWaiting?.patient_name ? ` · ${nextWaiting.patient_name}` : ''}
 												</button>
 											</div>
@@ -321,13 +321,13 @@ export function DoctorPage() {
 
 							<section id="doctor-waiting" className="nb-panel p-4 sm:p-5 scroll-mt-4">
 								<div className="mb-3 flex items-center justify-between gap-2">
-									<h3 className="text-base font-bold text-brand">Waiting queue</h3>
+									<h3 className="text-base font-bold text-brand">{t("Waiting queue")}</h3>
 									<span className="tabular flex h-6 min-w-6 items-center justify-center rounded-md bg-warning-surface px-1.5 text-xs font-bold text-warning-text">
 										{(data.waiting || []).length}
 									</span>
 								</div>
 								{(data.waiting || []).length === 0 ? (
-									<EmptyState title="Queue is empty" body="New check-ins will appear here." />
+									<EmptyState title={t("Queue is empty")} body={t("New check-ins will appear here.")} />
 								) : null}
 								<div className="space-y-2">
 									{(data.waiting || []).map((row, index) => (
@@ -347,16 +347,16 @@ export function DoctorPage() {
 								<div className="mb-3 flex items-start justify-between gap-2">
 									<div>
 										<div className="flex items-center gap-2">
-											<h3 className="text-base font-bold text-brand">Completed today</h3>
+											<h3 className="text-base font-bold text-brand">{t("Completed today")}</h3>
 											<span className="tabular flex h-6 min-w-6 items-center justify-center rounded-md bg-success-surface px-1.5 text-xs font-bold text-success-text">
 												{(data.completed || []).length}
 											</span>
 										</div>
-										<p className="mt-0.5 text-xs text-ink/50">Finished encounters</p>
+										<p className="mt-0.5 text-xs text-ink/50">{t("Finished encounters")}</p>
 									</div>
 								</div>
 								{(data.completed || []).length === 0 ? (
-									<EmptyState title="No finished visits yet" />
+									<EmptyState title={t("No finished visits yet")} />
 								) : (
 									<ul className="divide-y divide-surface-line">
 										{(data.completed || []).map((row) => (
@@ -367,14 +367,14 @@ export function DoctorPage() {
 												<div className="min-w-0 flex-1">
 													<p className="truncate font-semibold text-brand-deep">{row.patient_name}</p>
 													<p className="mt-0.5 text-xs text-ink/50">
-														<span className="tabular">Token #{row.queue_number || '—'}</span>
+														<span className="tabular">{t("Token #")}{row.queue_number || '—'}</span>
 														{' · '}
-														Finished {formatTime(row.completed_time || row.appointment_time)}
-														{row.consultation_type ? ` · ${row.consultation_type}` : ''}
+														{t("Finished")} {formatTime(row.completed_time || row.appointment_time)}
+														{row.consultation_type ? ` · ${row.consultation_type_name || row.consultation_type}` : ''}
 													</p>
 												</div>
 												<Link className="nb-btn-ghost !px-3 !py-1.5 text-xs" to={`/doctor/consult/${row.name}`}>
-													View
+													{t("View")}
 												</Link>
 											</li>
 										))}
@@ -387,8 +387,8 @@ export function DoctorPage() {
 							<section className="nb-panel flex min-h-[280px] flex-col p-4 sm:p-5">
 								<div className="mb-1 flex items-start justify-between gap-2">
 									<div>
-										<h3 className="text-base font-bold text-brand">Recent notes</h3>
-										<p className="mt-0.5 text-xs text-ink/50">Patient encounter documentation</p>
+										<h3 className="text-base font-bold text-brand">{t("Recent notes")}</h3>
+										<p className="mt-0.5 text-xs text-ink/50">{t("Patient encounter documentation")}</p>
 									</div>
 									<span className="tabular flex h-6 min-w-6 items-center justify-center rounded-md bg-brand/10 px-1.5 text-xs font-bold text-brand">
 										{(data.recent_notes || []).length}
@@ -396,7 +396,7 @@ export function DoctorPage() {
 								</div>
 
 								{(data.recent_notes || []).length === 0 ? (
-									<p className="mt-4 text-sm text-ink/45">None yet</p>
+									<p className="mt-4 text-sm text-ink/45">{t("None yet")}</p>
 								) : (
 									<ul className="mt-3 flex-1 divide-y divide-surface-line overflow-y-auto">
 										{(data.recent_notes || []).map((n) => (
@@ -421,7 +421,7 @@ export function DoctorPage() {
 
 								{data.current?.patient ? (
 									<Link className="nb-btn-ghost mt-auto w-full" to={`/patients/${data.current.patient}/timeline`}>
-										View all medical records
+										{t("View all medical records")}
 										<IconArrowRight size={16} />
 									</Link>
 								) : null}
@@ -459,21 +459,21 @@ function WaitingRow({
 			<div className="min-w-0 flex-1">
 				<p className="truncate font-semibold text-brand-deep">
 					{row.patient_name}
-					{isNext ? <span className="ml-2 text-xs font-medium text-accent">Next</span> : null}
+					{isNext ? <span className="ms-2 text-xs font-medium text-accent">{t("Next")}</span> : null}
 				</p>
 				<p className="text-xs text-ink/55">
 					{formatTime(row.appointment_time)}
-					{row.consultation_type ? ` · ${row.consultation_type}` : ''}
+					{row.consultation_type ? ` · ${row.consultation_type_name || row.consultation_type}` : ''}
 				</p>
 			</div>
 			<div className="flex shrink-0 flex-wrap gap-1.5">
 				{canCall ? (
 					<button type="button" className="nb-btn-accent !px-2.5 !py-1.5 text-xs" disabled={busy} onClick={onCall}>
-						Call
+						{t("Call")}
 					</button>
 				) : null}
 				<Link className="nb-btn-ghost !px-2.5 !py-1.5 text-xs" to={`/doctor/consult/${row.name}`}>
-					Open
+					{t("Open")}
 				</Link>
 			</div>
 		</div>

@@ -5,6 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "doctor",
+  "clinic",
   "medicine",
   "medicine_name"
  ],
@@ -17,6 +18,13 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "clinic",
+   "fieldtype": "Link",
+   "label": "Clinic",
+   "options": "Clinic",
+   "search_index": 1
   },
   {
    "fieldname": "medicine",
@@ -37,7 +45,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 21:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Doctor Favorite Medicine",

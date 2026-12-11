@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'rea
 import { Link } from 'react-router-dom'
 import { PaymentBadge, QueueBadge, SoftBadge, WhatsAppBadge } from '@/components/ui/Badge'
 import { IconClock, IconDots } from '@/components/ui/Icons'
-import { egp } from '@/lib/format'
+import { egp, fmtTime } from '@/lib/format'
 import { canResendBookingWhatsApp, type BoardStatusFilter, type QueueStatus, type ReceptionRow } from '@/lib/types'
 
+import { t } from '@/lib/i18n'
 export type KanbanColumn = {
 	id: string
 	title: string
@@ -16,35 +17,35 @@ export type KanbanColumn = {
 export const FRONT_DESK_COLUMNS: KanbanColumn[] = [
 	{
 		id: 'arriving',
-		title: 'Arriving soon',
+		title: t("Arriving soon"),
 		statuses: ['Booked'],
 		dropStatus: 'Booked',
 		dotClass: 'bg-queue-booked',
 	},
 	{
 		id: 'waiting',
-		title: 'Waiting',
+		title: t("Waiting"),
 		statuses: ['Waiting'],
 		dropStatus: 'Waiting',
 		dotClass: 'bg-queue-waiting',
 	},
 	{
 		id: 'inside',
-		title: 'In session',
+		title: t("In session"),
 		statuses: ['Inside'],
 		dropStatus: 'Inside',
 		dotClass: 'bg-queue-inside',
 	},
 	{
 		id: 'done',
-		title: 'Checkout',
+		title: t("Checkout"),
 		statuses: ['Done'],
 		dropStatus: 'Done',
 		dotClass: 'bg-queue-done',
 	},
 	{
 		id: 'closed',
-		title: 'Closed',
+		title: t("Closed"),
 		statuses: ['Cancelled', 'No-show'],
 		dropStatus: 'Cancelled',
 		dotClass: 'bg-queue-closed',
@@ -70,11 +71,11 @@ export function showClosedLane(showClosed: boolean, statusFilter: BoardStatusFil
 }
 
 function columnHint(colId: string): string | null {
-	if (colId === 'arriving') return 'Booked visits — check in when they arrive'
-	if (colId === 'waiting') return 'Pay at the desk before starting the doctor session'
-	if (colId === 'inside') return 'With the doctor now'
-	if (colId === 'done') return 'Visit finished — payment was taken before the session'
-	if (colId === 'closed') return 'Cancelled or no-show — not part of today’s live queue'
+	if (colId === 'arriving') return t('Booked visits — check in when they arrive')
+	if (colId === 'waiting') return t('Pay at the desk before starting the doctor session')
+	if (colId === 'inside') return t('With the doctor now')
+	if (colId === 'done') return t('Visit finished — payment was taken before the session')
+	if (colId === 'closed') return t("Cancelled or no-show — not part of today’s live queue")
 	return null
 }
 
@@ -93,24 +94,17 @@ function initials(name?: string) {
 }
 
 function formatTime(value?: string) {
-	if (!value) return '—'
-	const m = String(value).match(/^(\d{1,2}):(\d{2})/)
-	if (!m) return String(value)
-	let h = Number(m[1])
-	const min = m[2]
-	const ampm = h >= 12 ? 'PM' : 'AM'
-	h = h % 12 || 12
-	return `${h}:${min} ${ampm}`
+	return fmtTime(value)
 }
 
 function paymentLabel(row: ReceptionRow): string {
 	const status = String(row.payment_status || 'Unpaid')
-	if (status === 'Paid') return `Paid ${egp(row.amount_due ?? row.consultation_price)}`
+	if (status === 'Paid') return `${t('Paid')} ${egp(row.amount_due ?? row.consultation_price)}`
 	if (status === 'Partial') {
 		const remaining = Math.max(0, Number(row.amount_due || 0) - Number(row.amount_paid || 0))
-		return `Partial · ${egp(remaining)} left`
+		return t('Partial · {amount} left', { amount: egp(remaining) })
 	}
-	return `Unpaid ${egp(row.amount_due ?? row.consultation_price)}`
+	return `${t('Unpaid')} ${egp(row.amount_due ?? row.consultation_price)}`
 }
 
 function whatsappStatus(row: ReceptionRow): string | null {
@@ -128,9 +122,9 @@ function dropTargetFor(column: KanbanColumn, rowStatus: string): QueueStatus {
 }
 
 function primaryAction(colId: string): { label: string; next: QueueStatus } | null {
-	if (colId === 'arriving') return { label: 'Check in', next: 'Waiting' }
-	if (colId === 'waiting') return { label: 'Start session', next: 'Inside' }
-	if (colId === 'inside') return { label: 'Finish visit', next: 'Done' }
+	if (colId === 'arriving') return { label: t("Check in"), next: 'Waiting' }
+	if (colId === 'waiting') return { label: t("Start session"), next: 'Inside' }
+	if (colId === 'inside') return { label: t("Finish visit"), next: 'Done' }
 	return null
 }
 
@@ -150,7 +144,7 @@ function PaymentActions({
 		return (
 			<div className="mt-2 space-y-1.5" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
 				<p className="rounded-md bg-success/10 px-2 py-1.5 text-center text-[11px] font-medium text-success">
-					Paid — ready for doctor
+					{t("Paid — ready for doctor")}
 				</p>
 				{onPayment ? (
 					<button
@@ -159,7 +153,7 @@ function PaymentActions({
 						disabled={busy}
 						onClick={() => onPayment(row.name, 'Unpaid')}
 					>
-						Undo payment
+						{t("Undo payment")}
 					</button>
 				) : null}
 				{onOpenPayment ? (
@@ -169,7 +163,7 @@ function PaymentActions({
 						disabled={busy}
 						onClick={() => onOpenPayment(row)}
 					>
-						Edit payment…
+						{t("Edit payment…")}
 					</button>
 				) : null}
 			</div>
@@ -184,7 +178,7 @@ function PaymentActions({
 					disabled={busy}
 					onClick={() => onOpenPayment(row)}
 				>
-					Collect payment
+					{t("Collect payment")}
 				</button>
 			) : null}
 			{onPayment ? (
@@ -194,7 +188,7 @@ function PaymentActions({
 					disabled={busy}
 					onClick={() => onPayment(row.name, 'Paid')}
 				>
-					Mark paid
+					{t("Mark paid")}
 				</button>
 			) : null}
 		</div>
@@ -234,25 +228,25 @@ function CardMenu({
 		return () => document.removeEventListener('mousedown', onDoc)
 	}, [open])
 
-	const itemCls = 'block w-full px-3 py-2 text-left text-sm hover:bg-surface-muted disabled:opacity-50'
+	const itemCls = 'block w-full px-3 py-2 text-start text-sm hover:bg-surface-muted disabled:opacity-50'
 
 	return (
 		<div className="relative shrink-0" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
 			<button
 				type="button"
 				className="flex h-7 w-7 items-center justify-center rounded-lg text-ink/40 transition duration-300 ease-out hover:bg-surface-muted hover:text-ink"
-				aria-label="More actions"
+				aria-label={t("More actions")}
 				onClick={() => setOpen((v) => !v)}
 			>
 				<IconDots size={16} />
 			</button>
 			{open ? (
-				<div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-lg border border-surface-line bg-paper shadow-soft">
+				<div className="absolute end-0 z-20 mt-1 w-48 overflow-hidden rounded-lg border border-surface-line bg-paper shadow-soft">
 					<Link to={`/appointments/${row.name}`} className={itemCls} onClick={() => setOpen(false)}>
-						Open appointment
+						{t("Open appointment")}
 					</Link>
 					<Link to={`/patients/${row.patient}`} className={itemCls} onClick={() => setOpen(false)}>
-						Patient profile
+						{t("Patient profile")}
 					</Link>
 					{onEdit ? (
 						<button
@@ -264,7 +258,7 @@ function CardMenu({
 								setOpen(false)
 							}}
 						>
-							Edit
+							{t("Edit")}
 						</button>
 					) : null}
 					{onOpenPayment ? (
@@ -277,7 +271,7 @@ function CardMenu({
 								setOpen(false)
 							}}
 						>
-							Payment…
+							{t("Payment…")}
 						</button>
 					) : null}
 					{onPayment && row.payment_status !== 'Paid' ? (
@@ -290,7 +284,7 @@ function CardMenu({
 								setOpen(false)
 							}}
 						>
-							Mark paid
+							{t("Mark paid")}
 						</button>
 					) : null}
 					{onPayment && row.payment_status === 'Paid' ? (
@@ -303,7 +297,7 @@ function CardMenu({
 								setOpen(false)
 							}}
 						>
-							Undo payment
+							{t("Undo payment")}
 						</button>
 					) : null}
 					{onQueueLink ? (
@@ -316,7 +310,7 @@ function CardMenu({
 								setOpen(false)
 							}}
 						>
-							Copy queue link
+							{t("Copy queue link")}
 						</button>
 					) : null}
 					{onResendWhatsApp && canResendBookingWhatsApp(row) ? (
@@ -329,7 +323,7 @@ function CardMenu({
 								setOpen(false)
 							}}
 						>
-							Resend confirmation
+							{t("Resend confirmation")}
 						</button>
 					) : null}
 					{String(row.queue_status) === 'Booked' ? (
@@ -342,7 +336,7 @@ function CardMenu({
 								setOpen(false)
 							}}
 						>
-							Mark no-show
+							{t("Mark no-show")}
 						</button>
 					) : null}
 					{['Booked', 'Waiting'].includes(String(row.queue_status)) ? (
@@ -355,7 +349,7 @@ function CardMenu({
 								setOpen(false)
 							}}
 						>
-							Cancel visit
+							{t("Cancel visit")}
 						</button>
 					) : null}
 					{extraActions ? <div className="border-t border-surface-line px-1 py-1">{extraActions(row)}</div> : null}
@@ -441,7 +435,7 @@ function VisitCard({
 							{onPatient ? (
 								<button
 									type="button"
-									className="block max-w-full truncate text-left text-xs font-semibold leading-tight text-ink hover:text-brand"
+									className="block max-w-full truncate text-start text-xs font-semibold leading-tight text-ink hover:text-brand"
 									onClick={(e) => {
 										e.stopPropagation()
 										onPatient(row)
@@ -461,7 +455,7 @@ function VisitCard({
 								</Link>
 							)}
 							<p className="mt-0.5 truncate text-[11px] text-ink/45">
-								Dr. {row.doctor_name || row.doctor || '—'}
+								{t("Dr.")} {row.doctor_name || row.doctor || '—'}
 								{row.queue_number ? <span className="tabular"> · #{row.queue_number}</span> : null}
 							</p>
 						</div>
@@ -483,7 +477,7 @@ function VisitCard({
 			<div className="mt-2 flex items-center gap-1 text-[11px] text-ink/50">
 				<IconClock size={11} className="shrink-0 opacity-60" />
 				<span className="tabular truncate">{formatTime(row.appointment_time)}</span>
-				{row.is_walk_in ? <SoftBadge tone="brand">Walk-in</SoftBadge> : null}
+				{row.is_walk_in ? <SoftBadge tone="brand">{t("Walk-in")}</SoftBadge> : null}
 			</div>
 
 			<div className="mt-1.5 flex flex-wrap gap-1">
@@ -506,7 +500,7 @@ function VisitCard({
 						disabled={busy}
 						onClick={() => void onMove(row.name, 'Waiting')}
 					>
-						Check in
+						{t("Check in")}
 					</button>
 				</div>
 			) : null}
@@ -520,11 +514,11 @@ function VisitCard({
 							disabled={busy}
 							onClick={() => void onMove(row.name, 'Inside')}
 						>
-							Start session
+							{t("Start session")}
 						</button>
 					) : (
 						<p className="rounded-md bg-warning/10 px-2 py-1.5 text-center text-[11px] font-medium text-warning-text">
-							Pay first — then start session
+							{t("Pay first — then start session")}
 						</p>
 					)}
 				</div>
@@ -545,7 +539,7 @@ function VisitCard({
 
 			{colId === 'done' ? (
 				<p className="mt-2 rounded-md bg-surface-muted px-2 py-1.5 text-center text-[11px] text-ink/50">
-					{isPaid(row) ? 'Visit complete' : 'Visit complete — payment still outstanding'}
+					{isPaid(row) ? t("Visit complete") : t("Visit complete — payment still outstanding")}
 				</p>
 			) : null}
 		</article>
@@ -620,7 +614,7 @@ function LaneColumn({
 			<div className="flex flex-1 flex-col gap-2">
 				{list.length === 0 ? (
 					<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-surface-line bg-paper/60 px-3 py-6 text-center text-[11px] text-ink/35">
-						Drop here
+						{t("Drop here")}
 					</div>
 				) : null}
 				{list.map((row) => (
@@ -747,7 +741,7 @@ export function QueueKanban({
 						<div>
 							<div className="flex items-center gap-1.5">
 								<span className={`h-1.5 w-1.5 shrink-0 rounded-full ${closedCol.dotClass}`} />
-								<h2 className="text-xs font-semibold text-ink">Closed</h2>
+								<h2 className="text-xs font-semibold text-ink">{t("Closed")}</h2>
 								<span className="tabular inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-paper px-1.5 text-[10px] font-semibold text-ink/55">
 									{closedList.length}
 								</span>
@@ -757,7 +751,7 @@ export function QueueKanban({
 					</header>
 					{closedList.length === 0 ? (
 						<div className="rounded-lg border border-dashed border-surface-line bg-paper/60 px-3 py-4 text-center text-[11px] text-ink/35">
-							No cancelled or no-show visits — drop here to close a card
+							{t("No cancelled or no-show visits — drop here to close a card")}
 						</div>
 					) : (
 						<div className="flex gap-2 overflow-x-auto pb-1">
@@ -792,11 +786,11 @@ export function QueueGlance({ rows, active = null, onFilter }: GlanceProps) {
 		countClass: string
 		labelClass: string
 	}> = [
-		{ key: 'Booked', label: 'Arriving', count: booked, countClass: 'text-brand', labelClass: 'text-brand/75' },
-		{ key: 'Waiting', label: 'Waiting', count: waiting, countClass: 'text-accent', labelClass: 'text-accent/75' },
-		{ key: 'Inside', label: 'In session', count: inside, countClass: 'text-brand-deep', labelClass: 'text-brand-deep/75' },
-		{ key: 'Done', label: 'Checkout', count: done, countClass: 'text-success', labelClass: 'text-success/75' },
-		{ key: 'closed', label: 'Closed', count: closed, countClass: 'text-ink/70', labelClass: 'text-ink/45' },
+		{ key: 'Booked', label: t("Arriving"), count: booked, countClass: 'text-brand', labelClass: 'text-brand/75' },
+		{ key: 'Waiting', label: t("Waiting"), count: waiting, countClass: 'text-accent', labelClass: 'text-accent/75' },
+		{ key: 'Inside', label: t("In session"), count: inside, countClass: 'text-brand-deep', labelClass: 'text-brand-deep/75' },
+		{ key: 'Done', label: t("Checkout"), count: done, countClass: 'text-success', labelClass: 'text-success/75' },
+		{ key: 'closed', label: t("Closed"), count: closed, countClass: 'text-ink/70', labelClass: 'text-ink/45' },
 	]
 
 	function toggle(key: BoardStatusFilter) {

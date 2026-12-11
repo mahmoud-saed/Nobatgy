@@ -11,6 +11,7 @@ import { copyText } from '@/lib/format'
 import { playQueueAlert } from '@/lib/sound'
 import type { BoardStatusFilter, QueueStatus, ReceptionRow } from '@/lib/types'
 
+import { t, intlLocale } from '@/lib/i18n'
 export function ReceptionPage() {
 	const [doctor, setDoctor] = useState('')
 	const [search, setSearch] = useState('')
@@ -148,7 +149,7 @@ export function ReceptionPage() {
 		}
 	}
 
-	const todayLabel = new Date().toLocaleDateString(undefined, {
+	const todayLabel = new Date().toLocaleDateString(intlLocale(), {
 		weekday: 'long',
 		month: 'short',
 		day: 'numeric',
@@ -158,8 +159,8 @@ export function ReceptionPage() {
 		<div>
 			<PageHeader
 				eyebrow={todayLabel}
-				title="Front desk"
-				subtitle={`${data.length} appointments today`}
+				title={t("Front desk")}
+				subtitle={t('{n} appointments today', { n: data.length })}
 				actions={
 					<>
 						<button
@@ -172,18 +173,18 @@ export function ReceptionPage() {
 								if (next) playQueueAlert()
 							}}
 						>
-							Sound {soundOn ? 'on' : 'off'}
+							{t("Sound")} {soundOn ? t('on') : t('off')}
 						</button>
 						<button type="button" className="nb-btn-ghost" onClick={() => void mutate()}>
-							Refresh
+							{t("Refresh")}
 						</button>
 						<button type="button" className="nb-btn-accent" onClick={() => setModal('walkin')}>
 							<IconDoorOpen size={16} />
-							Walk-in
+							{t("Walk-in")}
 						</button>
 						<button type="button" className="nb-btn-primary" onClick={() => setModal('book')}>
 							<IconUserPlus size={16} />
-							Book
+							{t("Book")}
 						</button>
 					</>
 				}
@@ -191,7 +192,7 @@ export function ReceptionPage() {
 
 			<div className="mb-4 grid gap-2 md:grid-cols-[1fr_1.4fr_auto_auto]">
 				<select className="nb-input" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
-					<option value="">All doctors</option>
+					<option value="">{t("All doctors")}</option>
 					{(doctors || []).map((d) => (
 						<option key={d.name} value={d.name}>
 							{d.doctor_name || d.name}
@@ -200,7 +201,7 @@ export function ReceptionPage() {
 				</select>
 				<input
 					className="nb-input"
-					placeholder="Filter today’s board, or type a name / phone to book"
+					placeholder={t("Filter today’s board, or type a name / phone to book")}
 					value={search}
 					onChange={(e) => setSearch(e.target.value)}
 					onKeyDown={(e) => {
@@ -218,7 +219,7 @@ export function ReceptionPage() {
 						setShowClosed((v) => !v)
 					}}
 				>
-					{showClosed || statusFilter === 'closed' ? 'Hide closed' : 'Show closed'}
+					{showClosed || statusFilter === 'closed' ? t("Hide closed") : t("Show closed")}
 				</button>
 				<button
 					type="button"
@@ -228,7 +229,7 @@ export function ReceptionPage() {
 						setStatusFilter(null)
 					}}
 				>
-					Clear
+					{t("Clear")}
 				</button>
 			</div>
 
@@ -237,7 +238,7 @@ export function ReceptionPage() {
 					<ErrorBlock message={actionError} />
 				</div>
 			) : null}
-			{isLoading ? <LoadingBlock label="Loading board…" /> : null}
+			{isLoading ? <LoadingBlock label={t("Loading board…")} /> : null}
 			{error ? <ErrorBlock message={errMessage(error)} /> : null}
 
 			{!isLoading && !error ? (
@@ -254,16 +255,16 @@ export function ReceptionPage() {
 						<div className="mb-4">
 							<EmptyState
 								title={`No one on today’s board matches “${search.trim()}”`}
-								body="Use the same search to book or check in a walk-in — you will not need to type it again."
+								body={t("Use the same search to book or check in a walk-in — you will not need to type it again.")}
 							/>
 							<div className="mt-3 flex flex-wrap gap-2">
 								<button type="button" className="nb-btn-primary" onClick={() => setModal('book')}>
 									<IconUserPlus size={16} />
-									Book with this search
+									{t("Book with this search")}
 								</button>
 								<button type="button" className="nb-btn-accent" onClick={() => setModal('walkin')}>
 									<IconDoorOpen size={16} />
-									Walk-in with this search
+									{t("Walk-in with this search")}
 								</button>
 							</div>
 						</div>

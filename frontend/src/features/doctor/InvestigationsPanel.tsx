@@ -4,6 +4,7 @@ import { EmptyState, ErrorBlock, LoadingBlock } from '@/components/ui/PageHeader
 import { errMessage, unwrapMessage, useFrappeGetCall } from '@/lib/frappe'
 import type { PatientInvestigationRow } from '@/lib/types'
 
+import { t } from '@/lib/i18n'
 const CATEGORIES = ['Laboratory', 'Radiology', 'Pathology', 'Other'] as const
 
 export function InvestigationsPanel({ patientId }: { patientId: string }) {
@@ -20,7 +21,7 @@ export function InvestigationsPanel({ patientId }: { patientId: string }) {
 	const rows = unwrapMessage<PatientInvestigationRow[]>(raw) || []
 
 	const chips = useMemo(
-		() => [{ id: null as string | null, label: 'All' }, ...CATEGORIES.map((c) => ({ id: c as string | null, label: c }))],
+		() => [{ id: null as string | null, label: t("All") }, ...CATEGORIES.map((c) => ({ id: c as string | null, label: c }))],
 		[]
 	)
 
@@ -48,8 +49,8 @@ export function InvestigationsPanel({ patientId }: { patientId: string }) {
 			{error ? <ErrorBlock message={errMessage(error)} /> : null}
 			{!isLoading && !error && !rows.length ? (
 				<EmptyState
-					title={category ? `No ${category.toLowerCase()} files` : 'No investigations yet'}
-					body={category ? 'Try another category or clear the filter.' : 'Uploads and clinic files for this patient will show here.'}
+					title={category ? `No ${category.toLowerCase()} files` : t("No investigations yet")}
+					body={category ? t("Try another category or clear the filter.") : t("Uploads and clinic files for this patient will show here.")}
 				/>
 			) : null}
 
@@ -66,7 +67,7 @@ export function InvestigationsPanel({ patientId }: { patientId: string }) {
 								</div>
 								<p className="mt-1 text-xs text-ink/55">{row.uploaded_on || '—'}</p>
 								{row.notes ? <p className="mt-1 text-sm text-ink/70">{row.notes}</p> : null}
-								{href ? <p className="mt-1 text-xs font-medium text-accent">Open / preview</p> : null}
+								{href ? <p className="mt-1 text-xs font-medium text-accent">{t("Open / preview")}</p> : null}
 							</>
 						)
 						return (

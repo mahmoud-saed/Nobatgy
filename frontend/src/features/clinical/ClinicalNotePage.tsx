@@ -9,6 +9,7 @@ import { ShareModal } from '@/features/messaging/ShareModal'
 import { errMessage, useFrappeGetDoc, useFrappeGetDocList, useFrappePostCall, useFrappeUpdateDoc } from '@/lib/frappe'
 import { printUrl } from '@/lib/format'
 
+import { t } from '@/lib/i18n'
 type Note = {
 	name: string
 	patient?: string
@@ -28,12 +29,12 @@ type Note = {
 }
 
 const FIELDS: Array<{ key: keyof Note; label: string; rows?: number }> = [
-	{ key: 'chief_complaint', label: 'Chief complaint', rows: 3 },
-	{ key: 'examination', label: 'Examination', rows: 4 },
-	{ key: 'diagnosis', label: 'Diagnosis', rows: 3 },
-	{ key: 'medical_opinion', label: 'Medical opinion', rows: 6 },
-	{ key: 'treatment_plan', label: 'Treatment plan', rows: 3 },
-	{ key: 'additional_notes', label: 'Additional notes', rows: 3 },
+	{ key: 'chief_complaint', label: t("Chief complaint"), rows: 3 },
+	{ key: 'examination', label: t("Examination"), rows: 4 },
+	{ key: 'diagnosis', label: t("Diagnosis"), rows: 3 },
+	{ key: 'medical_opinion', label: t("Medical opinion"), rows: 6 },
+	{ key: 'treatment_plan', label: t("Treatment plan"), rows: 3 },
+	{ key: 'additional_notes', label: t("Additional notes"), rows: 3 },
 ]
 
 export function ClinicalNotePage({
@@ -78,22 +79,22 @@ export function ClinicalNotePage({
 		try {
 			await updateDoc('Clinical Note', noteId, { ...draft, ...extra })
 			await mutate()
-			setMsg('Note saved')
+			setMsg(t("Note saved"))
 		} catch (e) {
 			setErr(errMessage(e))
 		}
 	}
 
-	function applyTemplate(t: { target_field?: string; body?: string }) {
-		const field = (t.target_field || 'additional_notes') as keyof Note
+	function applyTemplate(tItem: { target_field?: string; body?: string }) {
+		const field = (tItem.target_field || 'additional_notes') as keyof Note
 		const prev = String(draft[field] || '')
-		const next = prev ? `${prev}\n${t.body || ''}` : t.body || ''
+		const next = prev ? `${prev}\n${tItem.body || ''}` : tItem.body || ''
 		setDraft({ ...draft, [field]: next })
 	}
 
 	if (isLoading) return <LoadingBlock />
 	if (error) return <ErrorBlock message={errMessage(error)} />
-	if (!data) return <ErrorBlock message="Note not found" />
+	if (!data) return <ErrorBlock message={t("Note not found")} />
 
 	const approved = data.note_status === 'Approved'
 
@@ -101,26 +102,26 @@ export function ClinicalNotePage({
 		<>
 			{!embedded && data.patient ? (
 				<Link className="nb-btn-ghost" to={`/patients/${data.patient}/timeline`}>
-					Timeline
+					{t("Timeline")}
 				</Link>
 			) : null}
 			<button type="button" className="nb-btn-ghost" onClick={() => setPadOpen(true)}>
-				Handwriting
+				{t("Handwriting")}
 			</button>
 			<a className="nb-btn-ghost" href={printUrl('Clinical Note', data.name, 'Medical Opinion')} target="_blank" rel="noreferrer">
-				Print opinion
+				{t("Print opinion")}
 			</a>
 			{approved ? (
 				<button type="button" className="nb-btn-accent" onClick={() => setShareOpen(true)}>
-					Share
+					{t("Share")}
 				</button>
 			) : null}
 			<button type="button" className="nb-btn-primary" disabled={saving} onClick={() => void save()}>
-				{saving ? 'Saving…' : 'Save'}
+				{saving ? t("Saving…") : t("Save")}
 			</button>
 			{!approved ? (
 				<button type="button" className="nb-btn-accent" disabled={saving} onClick={() => void save({ note_status: 'Approved' })}>
-					Approve
+					{t("Approve")}
 				</button>
 			) : null}
 		</>
@@ -130,22 +131,22 @@ export function ClinicalNotePage({
 		<div>
 			{embedded ? (
 				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-					<SoftBadge>{data.note_status || 'Draft'}</SoftBadge>
+					<SoftBadge>{t(data.note_status || 'Draft')}</SoftBadge>
 					<div className="flex flex-wrap gap-2">{actions}</div>
 				</div>
 			) : (
 				<>
 					<PageHeader
-						eyebrow="Clinical note"
+						eyebrow={t("Clinical note")}
 						title={data.patient_name || data.name}
 						subtitle={`${data.consultation_date || ''} · ${data.doctor || ''}`}
 						actions={actions}
 					/>
 					<div className="mb-4 flex flex-wrap gap-2">
-						<SoftBadge>{data.note_status || 'Draft'}</SoftBadge>
+						<SoftBadge>{t(data.note_status || 'Draft')}</SoftBadge>
 						{data.appointment ? (
 							<Link className="text-sm font-semibold text-brand underline-offset-2 hover:underline" to={`/appointments/${data.appointment}`}>
-								Open appointment
+								{t("Open appointment")}
 							</Link>
 						) : null}
 					</div>
@@ -177,7 +178,7 @@ export function ClinicalNotePage({
 						</label>
 					))}
 					<label className="block max-w-xs">
-						<span className="nb-label">Follow-up date</span>
+						<span className="nb-label">{t("Follow-up date")}</span>
 						<input
 							type="date"
 							className="nb-input mt-2"
@@ -188,25 +189,25 @@ export function ClinicalNotePage({
 					</label>
 					{data.handwriting_image ? (
 						<div>
-							<p className="nb-label mb-2">Saved handwriting</p>
-							<img src={data.handwriting_image} alt="Handwriting" className="max-h-64 rounded-lg border border-surface-line" />
+							<p className="nb-label mb-2">{t("Saved handwriting")}</p>
+							<img src={data.handwriting_image} alt={t("Handwriting")} className="max-h-64 rounded-lg border border-surface-line" />
 						</div>
 					) : null}
 				</section>
 
 				<aside className="nb-panel h-fit p-4">
-					<p className="nb-label mb-3">Templates</p>
+					<p className="nb-label mb-3">{t("Templates")}</p>
 					<ul className="max-h-[70vh] space-y-1 overflow-auto">
-						{(templates || []).map((t) => (
-							<li key={t.name}>
+						{(templates || []).map((tItem) => (
+							<li key={tItem.name}>
 								<button
 									type="button"
-									className="w-full rounded-lg px-2 py-1.5 text-left text-sm transition duration-300 ease-out hover:bg-surface-muted disabled:opacity-50"
+									className="w-full rounded-lg px-2 py-1.5 text-start text-sm transition duration-300 ease-out hover:bg-surface-muted disabled:opacity-50"
 									disabled={approved}
-									onClick={() => applyTemplate(t)}
+									onClick={() => applyTemplate(tItem)}
 								>
-									<span className="font-medium text-brand-deep">{t.title || t.name}</span>
-									<span className="block text-xs text-ink/45">{t.target_field}</span>
+									<span className="font-medium text-brand-deep">{tItem.title || tItem.name}</span>
+									<span className="block text-xs text-ink/45">{tItem.target_field}</span>
 								</button>
 							</li>
 						))}
@@ -214,14 +215,14 @@ export function ClinicalNotePage({
 				</aside>
 			</div>
 
-			<Modal open={padOpen} onClose={() => setPadOpen(false)} title="Handwriting pad" wide>
+			<Modal open={padOpen} onClose={() => setPadOpen(false)} title={t("Handwriting pad")} wide>
 				<HandwritingPad
 					saving={savingHw}
 					onSave={(image_data) =>
 						void saveHandwriting({ clinical_note: noteId, image_data })
 							.then(async () => {
 								setPadOpen(false)
-								setMsg('Handwriting saved')
+								setMsg(t("Handwriting saved"))
 								await mutate()
 							})
 							.catch((e) => setErr(errMessage(e)))

@@ -142,8 +142,13 @@ def _process_inbound(inbound: dict[str, Any]) -> None:
 	text = (inbound.get("text") or "").strip()
 	intent = classify_reply(text)
 
-	patient = _find_patient(mobile, raw_mobile)
-	appointment = _find_target_appointment(patient, mobile) if patient or mobile else None
+	appointment = _find_target_appointment(None, mobile) if mobile else None
+	clinic = None
+	if appointment:
+		patient, clinic = frappe.db.get_value("Appointment", appointment, ["patient", "clinic"])
+	else:
+		patient = _find_patient(mobile, raw_mobile)
+		clinic = frappe.db.get_value("Patient", patient, "clinic") if patient else None
 
 	if intent == "confirm":
 		event_type = EVENT_CONFIRM_REPLY
@@ -160,6 +165,7 @@ def _process_inbound(inbound: dict[str, Any]) -> None:
 			"event_type": event_type,
 			"to_mobile": mobile or (f"+{raw_mobile}" if raw_mobile else ""),
 			"patient": patient,
+			"clinic": clinic,
 			"appointment": appointment,
 			"reference_doctype": "Appointment" if appointment else None,
 			"reference_name": appointment,
@@ -192,43 +198,69 @@ def classify_reply(text: str) -> str | None:
 
 
 def _find_patient(mobile: str | None, raw_mobile: str | None) -> str | None:
+	"""Kept for compatibility: first patient matching the number (any clinic)."""
+	matches = _find_patients(mobile, raw_mobile)
+	return matches[0] if matches else None
+
+
+def _find_patients(mobile: str | None, raw_mobile: str | None) -> list[str]:
+	"""All patients (across clinics) that use this mobile number."""
 	if mobile:
-		name = frappe.db.get_value("Patient", {"mobile_normalized": mobile}, "name")
-		if name:
-			return name
-	# Fallback: try last-10 digits match on mobile field
+		rows = frappe.get_all(
+			"Patient", filters={"mobile_normalized": mobile}, pluck="name", limit_page_length=20
+		)
+		if rows:
+			return rows
 	digits = "".join(ch for ch in str(raw_mobile or mobile or "") if ch.isdigit())
 	if len(digits) >= 10:
 		tail = digits[-10:]
-		rows = frappe.get_all(
+		return frappe.get_all(
 			"Patient",
 			filters={"mobile": ["like", f"%{tail}%"]},
 			pluck="name",
-			limit_page_length=2,
+			limit_page_length=20,
 		)
-		if len(rows) == 1:
-			return rows[0]
-	return None
+	return []
 
 
 def _find_target_appointment(patient: str | None, mobile: str | None) -> str | None:
-	"""Prefer the latest Booked appointment for this patient (confirm/cancel target)."""
-	filters: dict[str, Any] = {"queue_status": "Booked"}
-	if patient:
-		filters["patient"] = patient
-	elif mobile:
-		filters["patient_mobile"] = ["like", f"%{mobile[-10:]}%"]
-	else:
-		return None
+	"""Pick the Booked appointment this reply most likely refers to.
 
+	1. The appointment of the latest outbound message sent to this number (the patient is
+	   replying to that clinic's confirmation / reminder).
+	2. Otherwise the nearest upcoming Booked visit of any patient using this number.
+	"""
+	if mobile:
+		recent = frappe.get_all(
+			"WhatsApp Message Log",
+			filters={
+				"direction": "Outbound",
+				"to_mobile": mobile,
+				"appointment": ["is", "set"],
+			},
+			pluck="appointment",
+			order_by="creation desc",
+			limit_page_length=5,
+		)
+		for name in recent:
+			if frappe.db.get_value("Appointment", name, "queue_status") == "Booked":
+				return name
+
+	patients = [patient] if patient else _find_patients(mobile, mobile)
+	if not patients:
+		return None
 	rows = frappe.get_all(
 		"Appointment",
-		filters=filters,
-		fields=["name"],
-		order_by="appointment_date desc, creation desc",
+		filters={
+			"queue_status": "Booked",
+			"patient": ["in", patients],
+			"appointment_date": [">=", frappe.utils.today()],
+		},
+		pluck="name",
+		order_by="appointment_date asc, appointment_time asc",
 		limit_page_length=1,
 	)
-	return rows[0].name if rows else None
+	return rows[0] if rows else None
 
 
 def _apply_appointment_reply(appointment: str, intent: str) -> None:

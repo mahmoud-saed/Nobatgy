@@ -12,6 +12,7 @@
     "copy-html-entry": "node ./scripts/copy-html-entry.mjs"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "5.2.5",
     "@phosphor-icons/react": "^2.1.10",
     "frappe-react-sdk": "^1.17.1",
     "geist": "^1.9.2",

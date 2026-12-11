@@ -21,7 +21,8 @@
   "normalized_key",
   "duplicate_review",
   "last_imported_on",
-  "is_active"
+  "is_active",
+  "clinic"
  ],
  "fields": [
   {
@@ -128,11 +129,19 @@
    "fieldtype": "Check",
    "label": "Active",
    "default": "1"
+  },
+  {
+   "fieldname": "clinic",
+   "fieldtype": "Link",
+   "label": "Private To Clinic",
+   "options": "Clinic",
+   "search_index": 1,
+   "description": "Leave empty for the shared national catalogue."
   }
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 22:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Medicine",

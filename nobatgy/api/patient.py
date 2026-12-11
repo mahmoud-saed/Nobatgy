@@ -11,6 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, today
 
+from nobatgy import tenancy
 from nobatgy.patient_services import family as family_svc
 from nobatgy.utils.patient_dedupe import duplicates_payload
 from nobatgy.utils.phone import normalize_egyptian_mobile
@@ -23,6 +24,7 @@ STAFF_ROLES = frozenset(
 def _require_staff() -> None:
 	if not set(frappe.get_roles()).intersection(STAFF_ROLES):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	tenancy.require_clinic()
 
 
 @frappe.whitelist()
@@ -31,6 +33,8 @@ def search_patients(query: str | None = None, limit: int = 20) -> list[dict]:
 
 	Shared family phones may return multiple patients — never auto-merge.
 	"""
+	_require_staff()
+	clinic = tenancy.require_clinic()
 	query = (query or "").strip()
 	if not query:
 		return []
@@ -62,7 +66,7 @@ def search_patients(query: str | None = None, limit: int = 20) -> list[dict]:
 	for filt in filters_or:
 		rows = frappe.get_all(
 			"Patient",
-			filters=[filt, ["status", "=", "Active"]],
+			filters=[filt, ["status", "=", "Active"], ["clinic", "=", clinic]],
 			fields=fields,
 			limit_page_length=limit,
 			order_by="modified desc",
@@ -74,14 +78,14 @@ def search_patients(query: str | None = None, limit: int = 20) -> list[dict]:
 	if normalized:
 		parents = frappe.get_all(
 			"Patient Phone",
-			filters={"phone_normalized": normalized},
+			filters={"phone_normalized": normalized, "parenttype": "Patient"},
 			pluck="parent",
-			limit_page_length=limit,
+			limit_page_length=200,
 		)
 		if parents:
 			rows = frappe.get_all(
 				"Patient",
-				filters={"name": ["in", parents], "status": "Active"},
+				filters={"name": ["in", parents], "status": "Active", "clinic": clinic},
 				fields=fields,
 				limit_page_length=limit,
 			)
@@ -90,14 +94,14 @@ def search_patients(query: str | None = None, limit: int = 20) -> list[dict]:
 	elif query:
 		parents = frappe.get_all(
 			"Patient Phone",
-			filters={"phone": ["like", f"%{query}%"]},
+			filters={"phone": ["like", f"%{query}%"], "parenttype": "Patient"},
 			pluck="parent",
-			limit_page_length=limit,
+			limit_page_length=200,
 		)
 		if parents:
 			rows = frappe.get_all(
 				"Patient",
-				filters={"name": ["in", parents], "status": "Active"},
+				filters={"name": ["in", parents], "status": "Active", "clinic": clinic},
 				fields=fields,
 				limit_page_length=limit,
 			)
@@ -114,6 +118,11 @@ def check_duplicates(
 	family_account: str | None = None,
 ) -> dict[str, Any]:
 	"""Desk helper: preview duplicate / shared-mobile matches before save."""
+	_require_staff()
+	if exclude:
+		tenancy.assert_same_clinic("Patient", exclude)
+	if family_account:
+		tenancy.assert_same_clinic("Family Account", family_account)
 	return duplicates_payload(
 		patient_name=patient_name,
 		mobile=mobile,
@@ -125,10 +134,13 @@ def check_duplicates(
 @frappe.whitelist()
 def create_patient_if_needed(payload: dict | str) -> str:
 	"""Create a patient from reception payload, or return existing name if provided."""
+	_require_staff()
+	clinic = tenancy.require_clinic()
 	if isinstance(payload, str):
 		payload = frappe.parse_json(payload)
 
 	if payload.get("name"):
+		tenancy.assert_same_clinic("Patient", payload["name"], clinic)
 		return payload["name"]
 
 	mobile = payload.get("mobile")
@@ -158,7 +170,7 @@ def create_patient_if_needed(payload: dict | str) -> str:
 			"mobile": mobile,
 			"sex": payload.get("sex"),
 			"dob": payload.get("dob"),
-			"clinic": payload.get("clinic"),
+			"clinic": clinic,
 			"email": payload.get("email"),
 			"whatsapp_consent": payload.get("whatsapp_consent", 1),
 		}
@@ -171,8 +183,10 @@ def create_patient_if_needed(payload: dict | str) -> str:
 def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any]:
 	"""Compact reception side-panel payload — no clinical notes or investigations."""
 	_require_staff()
-	if not patient or not frappe.db.exists("Patient", patient):
+	clinic = tenancy.require_clinic()
+	if not patient:
 		frappe.throw(_("Patient not found"))
+	tenancy.assert_same_clinic("Patient", patient, clinic)
 
 	limit = min(max(cint(limit) or 5, 1), 20)
 	contact = frappe.db.get_value(
@@ -204,6 +218,7 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 		"appointment_time",
 		"doctor",
 		"consultation_type",
+		"consultation_type_name",
 		"queue_status",
 		"payment_status",
 		"amount_due",
@@ -213,7 +228,7 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 	on_date = today()
 	recent = frappe.get_all(
 		"Appointment",
-		filters={"patient": patient, "appointment_date": ["<=", on_date]},
+		filters={"clinic": clinic, "patient": patient, "appointment_date": ["<=", on_date]},
 		fields=appt_fields,
 		order_by="appointment_date desc, appointment_time desc",
 		limit_page_length=limit,
@@ -221,6 +236,7 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 	upcoming = frappe.get_all(
 		"Appointment",
 		filters={
+			"clinic": clinic,
 			"patient": patient,
 			"appointment_date": [">", on_date],
 			"queue_status": ["not in", ["Cancelled", "No-show"]],
@@ -233,6 +249,7 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 	outstanding = frappe.db.count(
 		"Appointment",
 		{
+			"clinic": clinic,
 			"patient": patient,
 			"payment_status": ["in", ["Unpaid", "Partial"]],
 			"queue_status": ["not in", ["Cancelled"]],

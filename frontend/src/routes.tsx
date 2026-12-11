@@ -8,14 +8,79 @@ import { WhatsAppLogPage } from '@/features/messaging'
 import { InsurancePage } from '@/features/insurance'
 import { PatientDetailPage, PatientPortalPage, PatientsPage } from '@/features/patients'
 import { ReceptionPage } from '@/features/reception'
-import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { HomeRedirect } from '@/pages/HomeRedirect'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { ReportsPage } from '@/features/finance/ReportsPage'
+import { ExpensesPage } from '@/features/finance/ExpensesPage'
+import { StaffPage } from '@/features/admin/StaffPage'
+import { DoctorsPage } from '@/features/admin/DoctorsPage'
+import { ServicesPage } from '@/features/admin/ServicesPage'
+import { SettingsPage } from '@/features/admin/SettingsPage'
+import { OnboardingPage } from '@/features/admin/OnboardingPage'
 
 export function AppRoutes() {
 	return (
 		<Routes>
 			<Route element={<AppShell />}>
-				<Route index element={<HomePage />} />
+				<Route index element={<HomeRedirect />} />
+				<Route path="onboarding" element={<OnboardingPage />} />
+				<Route
+					path="dashboard"
+					element={
+						<RoleGate area="dashboard">
+							<DashboardPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="reports"
+					element={
+						<RoleGate area="reports">
+							<ReportsPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="expenses"
+					element={
+						<RoleGate area="expenses">
+							<ExpensesPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="staff"
+					element={
+						<RoleGate area="staff">
+							<StaffPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="doctors"
+					element={
+						<RoleGate area="doctors">
+							<DoctorsPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="services"
+					element={
+						<RoleGate area="services">
+							<ServicesPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="settings"
+					element={
+						<RoleGate area="settings">
+							<SettingsPage />
+						</RoleGate>
+					}
+				/>
 				<Route
 					path="my"
 					element={

@@ -11,6 +11,7 @@ export type ReceptionRow = {
 	appointment_date?: string
 	appointment_time?: string
 	consultation_type?: string
+	consultation_type_name?: string
 	consultation_price?: number
 	payment_method?: string
 	payment_status?: PaymentStatus | string
@@ -43,6 +44,7 @@ export type DoctorQueueRow = {
 	queue_number?: number
 	appointment_time?: string
 	consultation_type?: string
+	consultation_type_name?: string
 	consultation_price?: number
 	payment_status?: string
 	amount_due?: number
@@ -118,6 +120,7 @@ export type ConsultationContext = {
 		appointment_date?: string
 		appointment_time?: string
 		consultation_type?: string
+		consultation_type_name?: string
 		consultation_price?: number
 		queue_status?: string
 		queue_number?: number
@@ -207,6 +210,7 @@ export type PatientReceptionAppointment = {
 	appointment_time?: string
 	doctor?: string
 	consultation_type?: string
+	consultation_type_name?: string
 	queue_status?: string
 	payment_status?: string
 	amount_due?: number

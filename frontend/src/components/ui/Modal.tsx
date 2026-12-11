@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 
+import { t } from '@/lib/i18n'
 type ModalProps = {
 	open: boolean
 	title: string
@@ -41,7 +42,7 @@ export function Modal({ open, title, onClose, children, footer, wide, elevate, h
 			aria-modal="true"
 			aria-label={title}
 		>
-			<button type="button" className="absolute inset-0 cursor-default" aria-label="Close" onClick={onClose} />
+			<button type="button" className="absolute inset-0 cursor-default" aria-label={t("Close")} onClick={onClose} />
 			<div
 				ref={panelRef}
 				className={`relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden nb-panel ${wide ? 'max-w-2xl' : 'max-w-lg'}`}
@@ -50,7 +51,7 @@ export function Modal({ open, title, onClose, children, footer, wide, elevate, h
 					<h2 className="text-xl font-bold tracking-tight text-brand">{title}</h2>
 					{hideClose ? null : (
 						<button type="button" className="nb-btn-ghost !px-2 !py-1" onClick={onClose}>
-							Close
+							{t("Close")}
 						</button>
 					)}
 				</div>

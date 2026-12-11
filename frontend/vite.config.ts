@@ -7,7 +7,8 @@ import proxyOptions from './proxyOptions.js';
 export default defineConfig({
 	plugins: [react()],
 	server: {
-		port: 8080,
+		// 8080 is taken by Frappe Studio's dev server (started by `bench watch` in v16)
+		port: 8081,
 		host: '0.0.0.0',
 		strictPort: true,
 		proxy: proxyOptions,

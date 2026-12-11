@@ -154,14 +154,16 @@ class Appointment(Document):
 		last = frappe.db.sql(
 			"""
 			select max(queue_number) from `tabAppointment`
-			where doctor=%s and appointment_date=%s and name!=%s
+			where clinic=%s and doctor=%s and appointment_date=%s and name!=%s
 			""",
-			(self.doctor, self.appointment_date, self.name or ""),
+			(self.clinic or "", self.doctor, self.appointment_date, self.name or ""),
 		)
 		self.queue_number = (last[0][0] or 0) + 1
 
 	def publish_queue_update(self):
-		frappe.publish_realtime(
+		from nobatgy.tenancy import publish_clinic_event
+
+		publish_clinic_event(
 			"nobatgy_queue_update",
 			{
 				"appointment": self.name,
@@ -170,5 +172,5 @@ class Appointment(Document):
 				"queue_status": self.queue_status,
 				"appointment_date": str(self.appointment_date),
 			},
-			after_commit=True,
+			self.clinic,
 		)

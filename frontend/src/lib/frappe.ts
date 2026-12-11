@@ -14,6 +14,7 @@ export {
 	useFrappeDeleteDoc,
 	useFrappeEventListener,
 	useSearch,
+	useFrappeFileUpload,
 } from 'frappe-react-sdk'
 
 /** Site name for socket / multi-tenant benches (v15+). */

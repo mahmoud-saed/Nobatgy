@@ -94,7 +94,6 @@ def _enqueue_message(
 	if event_type not in OUTBOUND_EVENTS:
 		frappe.throw(frappe._("Invalid WhatsApp event type: {0}").format(event_type))
 
-	settings = frappe.get_cached_doc("Clinic Settings")
 	resolved = _resolve_recipients(
 		patient=patient,
 		appointment=appointment,
@@ -105,6 +104,7 @@ def _enqueue_message(
 	appointment = resolved["appointment"]
 	clinic = resolved["clinic"]
 	mobile = resolved["mobile"]
+	settings = messaging_settings(clinic)
 
 	skip_reason = _skip_reason(
 		settings=settings,
@@ -202,8 +202,10 @@ def _skip_reason(
 	mobile: str | None,
 	force_resend: bool = False,
 ) -> str | None:
+	if not settings.platform_enabled:
+		return "WhatsApp is not configured on the platform"
 	if not settings.whatsapp_enabled:
-		return "WhatsApp disabled in Clinic Settings"
+		return "WhatsApp disabled in clinic settings"
 
 	if not patient:
 		return "No patient linked"
@@ -250,6 +252,20 @@ def _skip_reason(
 		pass
 
 	return None
+
+
+def messaging_settings(clinic: str | None) -> frappe._dict:
+	"""Effective WhatsApp settings: platform provider switch AND the clinic's own toggles."""
+	from nobatgy.tenancy import clinic_flag, get_clinic_setting
+
+	platform_enabled = bool(frappe.db.get_single_value("Clinic Settings", "whatsapp_enabled"))
+	return frappe._dict(
+		platform_enabled=platform_enabled,
+		whatsapp_enabled=platform_enabled and bool(clinic) and clinic_flag("whatsapp_enabled", clinic),
+		no_show_recovery_enabled=clinic_flag("no_show_recovery_enabled", clinic),
+		no_show_cooldown_days=int(get_clinic_setting("no_show_cooldown_days", clinic) or 0),
+		reminder_hours_before=int(get_clinic_setting("reminder_hours_before", clinic) or 0),
+	)
 
 
 def _patient_has_recent_no_show_recovery(patient: str, cooldown_days: int) -> bool:

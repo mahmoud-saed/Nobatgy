@@ -3,6 +3,7 @@ import { SoftBadge } from '@/components/ui/Badge'
 import { EmptyState, ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { errMessage, useFrappeGetDocList } from '@/lib/frappe'
 
+import { t } from '@/lib/i18n'
 type LogRow = {
 	name: string
 	creation: string
@@ -24,14 +25,14 @@ export function WhatsAppLogPage() {
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Messaging"
-				title="WhatsApp log"
-				subtitle="Outbound and inbound message audit for this clinic."
+				eyebrow={t("Messaging")}
+				title={t("WhatsApp log")}
+				subtitle={t("Outbound and inbound message audit for this clinic.")}
 			/>
 			{isLoading ? <LoadingBlock /> : null}
 			{error ? <ErrorBlock message={errMessage(error)} /> : null}
 			{!isLoading && !error && !(data || []).length ? (
-				<EmptyState title="No messages logged yet" body="Booking confirmations and shares will appear here." />
+				<EmptyState title={t("No messages logged yet")} body={t("Booking confirmations and shares will appear here.")} />
 			) : null}
 			<div className="overflow-hidden rounded-panel border border-surface-line bg-paper shadow-soft">
 				<ul className="divide-y divide-surface-line">

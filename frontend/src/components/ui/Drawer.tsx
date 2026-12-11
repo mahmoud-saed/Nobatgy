@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect } from 'react'
 
+import { t } from '@/lib/i18n'
 type DrawerProps = {
 	open: boolean
 	title?: string
@@ -32,9 +33,9 @@ export function Drawer({
 
 	return (
 		<div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
-			<button type="button" className="absolute inset-0 bg-ink/35" aria-label="Close" onClick={onClose} />
+			<button type="button" className="absolute inset-0 bg-ink/35" aria-label={t("Close")} onClick={onClose} />
 			<aside
-				className={`relative flex h-full ${widthClass} flex-col border-l border-surface-line bg-paper shadow-soft transition duration-500 ease-out`}
+				className={`relative flex h-full ${widthClass} flex-col border-s border-surface-line bg-paper shadow-soft transition duration-500 ease-out`}
 			>
 				{(title || eyebrow) && (
 					<div className="flex items-start justify-between gap-3 border-b border-surface-line px-5 py-4">
@@ -43,7 +44,7 @@ export function Drawer({
 							{title ? <h2 className="truncate text-xl font-bold tracking-tight text-brand">{title}</h2> : null}
 						</div>
 						<button type="button" className="nb-btn-ghost shrink-0 !px-2.5 !py-1.5" onClick={onClose}>
-							Close
+							{t("Close")}
 						</button>
 					</div>
 				)}

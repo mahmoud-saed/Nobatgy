@@ -8,6 +8,7 @@ import { errMessage, unwrapMessage, useFrappeGetDoc, useFrappeGetDocList, useFra
 import { printUrl } from '@/lib/format'
 import type { MedicineHit } from '@/lib/types'
 
+import { t } from '@/lib/i18n'
 type RxItem = {
 	name?: string
 	medicine?: string
@@ -67,12 +68,12 @@ export function PrescriptionPage({
 	}, [data])
 
 	useEffect(() => {
-		const t = window.setTimeout(() => {
+		const tItem = window.setTimeout(() => {
 			void searchMedicines({ query: query || undefined, favorites_only: favoritesOnly ? 1 : 0, limit: 12 })
 				.then((res) => setHits(unwrapMessage<MedicineHit[]>(res) || []))
 				.catch(() => setHits([]))
 		}, 200)
-		return () => window.clearTimeout(t)
+		return () => window.clearTimeout(tItem)
 	}, [query, favoritesOnly, searchMedicines])
 
 	async function save(extra?: Partial<Rx>) {
@@ -93,7 +94,7 @@ export function PrescriptionPage({
 				...extra,
 			})
 			await mutate()
-			setMsg('Prescription saved')
+			setMsg(t("Prescription saved"))
 		} catch (e) {
 			setErr(errMessage(e))
 		}
@@ -117,7 +118,7 @@ export function PrescriptionPage({
 
 	if (isLoading) return <LoadingBlock />
 	if (error) return <ErrorBlock message={errMessage(error)} />
-	if (!data) return <ErrorBlock message="Prescription not found" />
+	if (!data) return <ErrorBlock message={t("Prescription not found")} />
 
 	const approved = data.prescription_status === 'Approved'
 
@@ -125,23 +126,23 @@ export function PrescriptionPage({
 		<>
 			{!embedded && data.patient ? (
 				<Link className="nb-btn-ghost" to={`/patients/${data.patient}`}>
-					Patient
+					{t("Patient")}
 				</Link>
 			) : null}
 			<a className="nb-btn-ghost" href={printUrl('Prescription', data.name, 'Prescription Print')} target="_blank" rel="noreferrer">
-				Print
+				{t("Print")}
 			</a>
 			{approved ? (
 				<button type="button" className="nb-btn-accent" onClick={() => setShareOpen(true)}>
-					Share
+					{t("Share")}
 				</button>
 			) : null}
 			<button type="button" className="nb-btn-primary" disabled={saving || approved} onClick={() => void save()}>
-				{saving ? 'Saving…' : 'Save'}
+				{saving ? t("Saving…") : t("Save")}
 			</button>
 			{!approved ? (
 				<button type="button" className="nb-btn-accent" disabled={saving} onClick={() => void save({ prescription_status: 'Approved' })}>
-					Approve
+					{t("Approve")}
 				</button>
 			) : null}
 		</>
@@ -151,22 +152,22 @@ export function PrescriptionPage({
 		<div>
 			{embedded ? (
 				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-					<SoftBadge>{data.prescription_status || 'Draft'}</SoftBadge>
+					<SoftBadge>{t(data.prescription_status || 'Draft')}</SoftBadge>
 					<div className="flex flex-wrap gap-2">{actions}</div>
 				</div>
 			) : (
 				<>
 					<PageHeader
-						eyebrow="Prescription"
+						eyebrow={t("Prescription")}
 						title={data.patient_name || data.name}
 						subtitle={`${data.prescription_date || ''} · ${data.doctor || ''}`}
 						actions={actions}
 					/>
 					<div className="mb-3 flex flex-wrap items-center gap-2">
-						<SoftBadge>{data.prescription_status || 'Draft'}</SoftBadge>
+						<SoftBadge>{t(data.prescription_status || 'Draft')}</SoftBadge>
 						{data.appointment ? (
 							<Link className="text-sm font-semibold text-brand" to={`/appointments/${data.appointment}`}>
-								Open appointment
+								{t("Open appointment")}
 							</Link>
 						) : null}
 					</div>
@@ -186,7 +187,7 @@ export function PrescriptionPage({
 			<div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
 				<section className="nb-panel divide-y divide-surface-line overflow-hidden">
 					{(items || []).length === 0 ? (
-						<p className="px-4 py-6 text-sm text-ink/45">No medicines yet. Add from the catalogue.</p>
+						<p className="px-4 py-6 text-sm text-ink/45">{t("No medicines yet. Add from the catalogue.")}</p>
 					) : null}
 					{(items || []).map((item, idx) => (
 						<div key={`${item.medicine}-${idx}`} className="grid gap-2 p-4 sm:grid-cols-6">
@@ -198,7 +199,7 @@ export function PrescriptionPage({
 										className="nb-btn-danger !py-1 text-xs"
 										onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
 									>
-										Remove
+										{t("Remove")}
 									</button>
 								) : null}
 							</div>
@@ -224,7 +225,7 @@ export function PrescriptionPage({
 								</label>
 							))}
 							<label className="text-sm sm:col-span-6">
-								<span className="nb-label mb-1 block">Instructions</span>
+								<span className="nb-label mb-1 block">{t("Instructions")}</span>
 								<input
 									className="nb-input"
 									disabled={approved}
@@ -237,23 +238,23 @@ export function PrescriptionPage({
 						</div>
 					))}
 					<label className="block p-4">
-						<span className="nb-label">Notes</span>
+						<span className="nb-label">{t("Notes")}</span>
 						<textarea className="nb-input mt-2" disabled={approved} value={notes} onChange={(e) => setNotes(e.target.value)} />
 					</label>
 				</section>
 
 				<aside className="space-y-3">
 					<div className="nb-panel p-4">
-						<p className="nb-label mb-2">Add medicine</p>
-						<input className="nb-input mb-2" placeholder="Search catalogue" disabled={approved} value={query} onChange={(e) => setQuery(e.target.value)} />
+						<p className="nb-label mb-2">{t("Add medicine")}</p>
+						<input className="nb-input mb-2" placeholder={t("Search catalogue")} disabled={approved} value={query} onChange={(e) => setQuery(e.target.value)} />
 						<label className="mb-2 flex items-center gap-2 text-sm">
 							<input type="checkbox" checked={favoritesOnly} onChange={(e) => setFavoritesOnly(e.target.checked)} />
-							Favorites only
+							{t("Favorites only")}
 						</label>
 						<ul className="max-h-64 space-y-1 overflow-auto">
 							{hits.map((m) => (
 								<li key={m.name} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-surface-muted">
-									<button type="button" className="flex-1 text-left text-sm" disabled={approved} onClick={() => addMedicine(m)}>
+									<button type="button" className="flex-1 text-start text-sm" disabled={approved} onClick={() => addMedicine(m)}>
 										<span className="font-medium text-brand-deep">{m.brand_name || m.medicine_name || m.name}</span>
 										{m.generic_name ? <span className="block text-xs text-ink/45">{m.generic_name}</span> : null}
 									</button>
@@ -262,7 +263,7 @@ export function PrescriptionPage({
 										className="text-xs font-semibold text-accent"
 										onClick={() =>
 											void toggleFavorite({ medicine: m.name })
-												.then(() => setMsg('Favorite updated'))
+												.then(() => setMsg(t("Favorite updated")))
 												.catch((e) => setErr(errMessage(e)))
 										}
 									>
@@ -274,24 +275,24 @@ export function PrescriptionPage({
 					</div>
 
 					<div className="nb-panel p-4">
-						<p className="nb-label mb-2">Templates</p>
+						<p className="nb-label mb-2">{t("Templates")}</p>
 						<ul className="space-y-1">
-							{(templates || []).map((t) => (
-								<li key={t.name}>
+							{(templates || []).map((tItem) => (
+								<li key={tItem.name}>
 									<button
 										type="button"
-										className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface-muted disabled:opacity-50"
+										className="w-full rounded-lg px-2 py-1.5 text-start text-sm hover:bg-surface-muted disabled:opacity-50"
 										disabled={approved}
 										onClick={() =>
-											void applyTemplate({ template: t.name, prescription: prescriptionId })
+											void applyTemplate({ template: tItem.name, prescription: prescriptionId })
 												.then(async () => {
 													await mutate()
-													setMsg('Template applied')
+													setMsg(t("Template applied"))
 												})
 												.catch((e) => setErr(errMessage(e)))
 										}
 									>
-										{t.title || t.name}
+										{tItem.title || tItem.name}
 									</button>
 								</li>
 							))}

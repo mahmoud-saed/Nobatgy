@@ -5,6 +5,7 @@ import { EmptyState, ErrorBlock, LoadingBlock, PageHeader } from '@/components/u
 import { errMessage, unwrapMessage, useFrappeGetDoc, useFrappePostCall } from '@/lib/frappe'
 import { copyText, egp } from '@/lib/format'
 
+import { t } from '@/lib/i18n'
 type Appt = {
 	name: string
 	patient?: string
@@ -15,6 +16,7 @@ type Appt = {
 	appointment_date?: string
 	appointment_time?: string
 	consultation_type?: string
+	consultation_type_name?: string
 	consultation_price?: number
 	amount_due?: number
 	payment_status?: string
@@ -51,19 +53,19 @@ export function AppointmentDetailPage() {
 
 	if (isLoading) return <LoadingBlock />
 	if (error) return <ErrorBlock message={errMessage(error)} />
-	if (!data) return <EmptyState title="Appointment not found" />
+	if (!data) return <EmptyState title={t("Appointment not found")} />
 
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Appointment"
+				eyebrow={t("Appointment")}
 				title={data.patient_name || data.name}
 				subtitle={`${data.appointment_date || ''} ${data.appointment_time || ''} · #${data.queue_number || '—'}`}
 				actions={
 					<>
 						{data.patient ? (
 							<Link className="nb-btn-ghost" to={`/patients/${data.patient}`}>
-								Patient
+								{t("Patient")}
 							</Link>
 						) : null}
 						<button
@@ -75,13 +77,13 @@ export function AppointmentDetailPage() {
 										const url = unwrapMessage<{ url?: string }>(res)?.url
 										if (url) {
 											await copyText(url)
-											setMsg('Queue link copied')
+											setMsg(t("Queue link copied"))
 										}
 									})
 									.catch((e) => setErr(errMessage(e)))
 							}
 						>
-							Copy queue link
+							{t("Copy queue link")}
 						</button>
 					</>
 				}
@@ -95,62 +97,62 @@ export function AppointmentDetailPage() {
 					<div className="flex flex-wrap gap-2">
 						<QueueBadge status={data.queue_status} />
 						<PaymentBadge status={data.payment_status} />
-						{data.is_walk_in ? <span className="nb-chip bg-brand/10 text-brand">Walk-in</span> : null}
+						{data.is_walk_in ? <span className="nb-chip bg-brand/10 text-brand">{t("Walk-in")}</span> : null}
 					</div>
 					<dl className="grid gap-3 sm:grid-cols-2 text-sm">
 						<div>
-							<dt className="nb-label">Doctor</dt>
+							<dt className="nb-label">{t("Doctor")}</dt>
 							<dd>{data.doctor || '—'}</dd>
 						</div>
 						<div>
-							<dt className="nb-label">Clinic</dt>
+							<dt className="nb-label">{t("Clinic")}</dt>
 							<dd>{data.clinic || '—'}</dd>
 						</div>
 						<div>
-							<dt className="nb-label">Type / fee</dt>
+							<dt className="nb-label">{t("Type / fee")}</dt>
 							<dd>
-								{data.consultation_type || '—'} · {egp(data.amount_due ?? data.consultation_price)}
+								{data.consultation_type_name || data.consultation_type || '—'} · {egp(data.amount_due ?? data.consultation_price)}
 							</dd>
 						</div>
 						<div>
-							<dt className="nb-label">Payment method</dt>
+							<dt className="nb-label">{t("Payment method")}</dt>
 							<dd>{data.payment_method || '—'}</dd>
 						</div>
 						<div>
-							<dt className="nb-label">Mobile</dt>
+							<dt className="nb-label">{t("Mobile")}</dt>
 							<dd>{data.patient_mobile || '—'}</dd>
 						</div>
 						<div>
-							<dt className="nb-label">Insurance</dt>
+							<dt className="nb-label">{t("Insurance")}</dt>
 							<dd>{data.insurance_provider || '—'}</dd>
 						</div>
 						<div>
-							<dt className="nb-label">Patient confirmation</dt>
+							<dt className="nb-label">{t("Patient confirmation")}</dt>
 							<dd>{data.patient_confirmation || '—'}</dd>
 						</div>
 						<div>
-							<dt className="nb-label">Reminder / no-show WA</dt>
+							<dt className="nb-label">{t("Reminder / no-show WA")}</dt>
 							<dd>
 								{data.reminder_sent_on || '—'} / {data.no_show_recovery_sent_on || '—'}
 							</dd>
 						</div>
 						<div className="sm:col-span-2">
-							<dt className="nb-label">Notes</dt>
+							<dt className="nb-label">{t("Notes")}</dt>
 							<dd className="whitespace-pre-wrap">{data.notes || '—'}</dd>
 						</div>
 					</dl>
 				</section>
 
 				<section className="nb-panel space-y-2 p-4">
-					<p className="nb-label mb-2">Quick actions</p>
+					<p className="nb-label mb-2">{t("Quick actions")}</p>
 					{['Waiting', 'Inside', 'Done', 'Cancelled', 'No-show', 'Booked'].map((s) => (
 						<button
 							key={s}
 							type="button"
 							className="nb-btn-ghost w-full justify-start"
-							onClick={() => void run(() => setQueueStatus({ appointment: data.name, queue_status: s }), `Moved to ${s}`)}
+							onClick={() => void run(() => setQueueStatus({ appointment: data.name, queue_status: s }), t('Moved to {status}', { status: t(s) }))}
 						>
-							Set {s}
+							{t("Set")} {s}
 						</button>
 					))}
 					<hr className="border-surface-line" />
@@ -161,7 +163,7 @@ export function AppointmentDetailPage() {
 							className="nb-btn-ghost w-full justify-start"
 							onClick={() => void run(() => setPaymentStatus({ appointment: data.name, payment_status: s }), `Payment ${s}`)}
 						>
-							Mark {s}
+							{t("Mark")} {s}
 						</button>
 					))}
 				</section>

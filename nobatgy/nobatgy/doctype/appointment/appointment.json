@@ -21,6 +21,7 @@
   "appointment_time",
   "column_break_3",
   "consultation_type",
+  "consultation_type_name",
   "consultation_price",
   "queue_number",
   "section_billing",
@@ -170,6 +171,13 @@
    "label": "Consultation Type",
    "options": "Consultation Type",
    "reqd": 1
+  },
+  {
+   "fieldname": "consultation_type_name",
+   "fieldtype": "Data",
+   "label": "Service Name",
+   "fetch_from": "consultation_type.type_name",
+   "read_only": 1
   },
   {
    "fieldname": "consultation_price",
@@ -349,7 +357,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-11-10 14:35:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Appointment",

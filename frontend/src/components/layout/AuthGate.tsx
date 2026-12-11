@@ -1,31 +1,31 @@
 import { type ReactNode } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { BrandMark } from '@/components/layout/BrandMark'
 import { useFrappeAuth } from '@/lib/frappe'
-import { spaPath } from '@/lib/spa'
+import { t } from '@/lib/i18n'
 
-type AuthGateProps = {
-	children: ReactNode
+export function FullScreenLoader({ label }: { label: string }) {
+	return (
+		<div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-surface text-brand-deep/70">
+			<BrandMark size={44} />
+			<div className="h-1 w-28 overflow-hidden rounded-full bg-surface-line">
+				<div className="h-full w-1/2 animate-pulse rounded-full bg-accent" />
+			</div>
+			<p className="text-sm">{label}</p>
+		</div>
+	)
 }
 
-export function AuthGate({ children }: AuthGateProps) {
+export function AuthGate({ children }: { children: ReactNode }) {
 	const { currentUser, isLoading } = useFrappeAuth()
+	const location = useLocation()
 
-	if (isLoading) {
-		return (
-			<div className="flex min-h-screen items-center justify-center text-brand-deep/70">
-				Checking session…
-			</div>
-		)
-	}
+	if (isLoading) return <FullScreenLoader label={t('Checking session…')} />
 
 	if (!currentUser || currentUser === 'Guest') {
-		const path = window.location.pathname + window.location.search
-		const redirectTo = spaPath(path)
-		window.location.href = `/login?redirect-to=${encodeURIComponent(redirectTo)}`
-		return (
-			<div className="flex min-h-screen items-center justify-center text-brand-deep/70">
-				Redirecting to login…
-			</div>
-		)
+		const redirect = location.pathname + location.search
+		const target = redirect && redirect !== '/' ? `/login?redirect=${encodeURIComponent(redirect)}` : '/login'
+		return <Navigate to={target} replace />
 	}
 
 	return <>{children}</>

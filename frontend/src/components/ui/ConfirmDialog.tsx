@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { Modal } from '@/components/ui/Modal'
+import { t } from '@/lib/i18n'
 
 export type ConfirmOptions = {
 	title: string
@@ -19,8 +20,8 @@ export function ConfirmDialogView({
 	open,
 	title,
 	message,
-	confirmLabel = 'Confirm',
-	cancelLabel = 'Cancel',
+	confirmLabel = t('Confirm'),
+	cancelLabel = t('Cancel'),
 	tone = 'brand',
 	busy,
 	onConfirm,
@@ -52,7 +53,7 @@ export function ConfirmDialogView({
 						{cancelLabel}
 					</button>
 					<button type="button" className={confirmCls} disabled={busy} onClick={onConfirm}>
-						{busy ? 'Working…' : confirmLabel}
+						{busy ? t("Working…") : confirmLabel}
 					</button>
 				</div>
 			}

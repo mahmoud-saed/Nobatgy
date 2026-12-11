@@ -6,6 +6,7 @@ import { errMessage, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe
 import { todayISO } from '@/lib/format'
 import type { QueueStatus, ReceptionRow } from '@/lib/types'
 
+import { t, intlLocale } from '@/lib/i18n'
 export function AppointmentsPage() {
 	const [date, setDate] = useState(todayISO())
 	const [busy, setBusy] = useState(false)
@@ -24,6 +25,7 @@ export function AppointmentsPage() {
 			'queue_status',
 			'payment_status',
 			'consultation_type',
+			'consultation_type_name',
 			'consultation_price',
 			'amount_due',
 			'queue_number',
@@ -77,7 +79,7 @@ export function AppointmentsPage() {
 		}
 	}
 
-	const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+	const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString(intlLocale(), {
 		weekday: 'long',
 		month: 'short',
 		day: 'numeric',
@@ -86,17 +88,17 @@ export function AppointmentsPage() {
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Schedule"
-				title="Appointments"
+				eyebrow={t("Schedule")}
+				title={t("Appointments")}
 				subtitle={`${dayLabel} · ${rows.length} appointments`}
 				actions={
 					<>
 						<input type="date" className="nb-input !w-auto" value={date} onChange={(e) => setDate(e.target.value)} />
 						<button type="button" className="nb-btn-ghost" onClick={() => void mutate()}>
-							Refresh
+							{t("Refresh")}
 						</button>
 						<button type="button" className="nb-btn-primary" onClick={() => setBookOpen(true)}>
-							Book
+							{t("Book")}
 						</button>
 					</>
 				}

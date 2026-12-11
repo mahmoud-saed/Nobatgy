@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Alert, SuccessBlock } from '@/components/ui/Alert'
+import { t } from '@/lib/i18n'
 
 export function PageHeader({
 	eyebrow,
@@ -33,7 +34,7 @@ export function EmptyState({ title, body }: { title: string; body?: string }) {
 	)
 }
 
-export function LoadingBlock({ label = 'Loading…', rows = 3 }: { label?: string; rows?: number }) {
+export function LoadingBlock({ label = t('Loading…'), rows = 3 }: { label?: string; rows?: number }) {
 	return (
 		<div className="nb-panel space-y-3 px-4 py-5" aria-busy="true" aria-label={label}>
 			<p className="sr-only">{label}</p>

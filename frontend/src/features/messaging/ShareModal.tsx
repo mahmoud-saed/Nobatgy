@@ -3,6 +3,7 @@ import { Modal } from '@/components/ui/Modal'
 import { errMessage, unwrapMessage, useFrappePostCall } from '@/lib/frappe'
 import { copyText } from '@/lib/format'
 
+import { t } from '@/lib/i18n'
 export function ShareModal({
 	open,
 	onClose,
@@ -26,7 +27,7 @@ export function ShareModal({
 		try {
 			const res = unwrapMessage<{ url?: string }>(await share({ doctype, name }))
 			setUrl(res?.url || null)
-			setInfo('Secure link created and WhatsApp share queued (if messaging is enabled).')
+			setInfo(t("Secure link created and WhatsApp share queued (if messaging is enabled)."))
 		} catch (e) {
 			setError(errMessage(e))
 		}
@@ -38,7 +39,7 @@ export function ShareModal({
 		try {
 			await revoke({ doctype, name })
 			setUrl(null)
-			setInfo('Active share links revoked.')
+			setInfo(t("Active share links revoked."))
 		} catch (e) {
 			setError(errMessage(e))
 		}
@@ -47,7 +48,7 @@ export function ShareModal({
 	return (
 		<Modal open={open} onClose={onClose} title={`Share ${doctype}`}>
 			<p className="mb-4 text-sm text-ink/65">
-				Creates a patient link and queues a WhatsApp message when Clinic Settings has messaging enabled.
+				{t("Creates a patient link and queues a WhatsApp message when Clinic Settings has messaging enabled.")}
 			</p>
 			{error ? <p className="mb-3 text-sm text-accent">{error}</p> : null}
 			{info ? <p className="mb-3 text-sm text-brand">{info}</p> : null}
@@ -56,15 +57,15 @@ export function ShareModal({
 			) : null}
 			<div className="flex flex-wrap gap-2">
 				<button type="button" className="nb-btn-accent" disabled={sharing} onClick={() => void onShare()}>
-					{sharing ? 'Sharing…' : 'Share via WhatsApp'}
+					{sharing ? t("Sharing…") : t("Share via WhatsApp")}
 				</button>
 				{url ? (
 					<button type="button" className="nb-btn-ghost" onClick={() => void copyText(url)}>
-						Copy link
+						{t("Copy link")}
 					</button>
 				) : null}
 				<button type="button" className="nb-btn-danger" disabled={revoking} onClick={() => void onRevoke()}>
-					Revoke links
+					{t("Revoke links")}
 				</button>
 			</div>
 		</Modal>

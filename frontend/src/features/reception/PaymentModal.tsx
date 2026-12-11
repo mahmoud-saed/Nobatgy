@@ -6,6 +6,7 @@ import { egp } from '@/lib/format'
 import { splitInsuranceCoverage } from '@/lib/insurance'
 import type { PaymentStatus, ReceptionRow } from '@/lib/types'
 
+import { t } from '@/lib/i18n'
 type PatientInsurance = {
 	has_insurance?: number
 	insurance_provider?: string
@@ -99,23 +100,23 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 		<Modal
 			open={open}
 			onClose={onClose}
-			title="Payment"
+			title={t("Payment")}
 			footer={
 				<div className="flex flex-wrap justify-end gap-2">
 					<button type="button" className="nb-btn-ghost" onClick={onClose} disabled={busy}>
-						Cancel
+						{t("Cancel")}
 					</button>
 					{alreadyPaid ? (
 						<button type="button" className="nb-btn-ghost text-warning-text" disabled={busy} onClick={() => void undoPayment()}>
-							Undo payment
+							{t("Undo payment")}
 						</button>
 					) : (
 						<button type="button" className="nb-btn-primary" disabled={busy} onClick={() => void markPaid()}>
-							Mark paid
+							{t("Mark paid")}
 						</button>
 					)}
 					<button type="button" className="nb-btn-accent" disabled={busy} onClick={() => void save()}>
-						{busy ? 'Saving…' : 'Save payment'}
+						{busy ? t("Saving…") : t("Save payment")}
 					</button>
 				</div>
 			}
@@ -124,7 +125,7 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 				<div>
 					<p className="font-semibold text-ink">{row.patient_name || row.patient}</p>
 					<p className="text-sm text-ink/55">
-						{row.consultation_type || 'Consultation'} · price <span className="tabular">{egp(price)}</span>
+						{t(row.consultation_type_name || row.consultation_type || 'Consultation')} {t("· price")} <span className="tabular">{egp(price)}</span>
 					</p>
 				</div>
 
@@ -132,23 +133,23 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 
 				<div className="grid gap-3 sm:grid-cols-2">
 					<label className="block text-sm">
-						<span className="nb-label mb-1 block">Status</span>
+						<span className="nb-label mb-1 block">{t("Status")}</span>
 						<select className="nb-input" value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
-							<option value="Unpaid">Unpaid</option>
-							<option value="Partial">Partial</option>
-							<option value="Paid">Paid</option>
+							<option value="Unpaid">{t("Unpaid")}</option>
+							<option value="Partial">{t("Partial")}</option>
+							<option value="Paid">{t("Paid")}</option>
 						</select>
 					</label>
 					<label className="block text-sm">
-						<span className="nb-label mb-1 block">Method</span>
+						<span className="nb-label mb-1 block">{t("Method")}</span>
 						<select className="nb-input" value={method} onChange={(e) => setMethod(e.target.value)}>
-							<option value="Cash">Cash</option>
-							<option value="Insurance">Insurance</option>
-							<option value="Mixed">Mixed</option>
+							<option value="Cash">{t("Cash")}</option>
+							<option value="Insurance">{t("Insurance")}</option>
+							<option value="Mixed">{t("Mixed")}</option>
 						</select>
 					</label>
 					<label className="block text-sm">
-						<span className="nb-label mb-1 block">Discount %</span>
+						<span className="nb-label mb-1 block">{t("Discount %")}</span>
 						<input
 							className="nb-input tabular"
 							type="number"
@@ -162,7 +163,7 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 						/>
 					</label>
 					<label className="block text-sm">
-						<span className="nb-label mb-1 block">Discount amount</span>
+						<span className="nb-label mb-1 block">{t("Discount amount")}</span>
 						<input
 							className="nb-input tabular"
 							type="number"
@@ -175,7 +176,7 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 						/>
 					</label>
 					<label className="block text-sm sm:col-span-2">
-						<span className="nb-label mb-1 block">Amount paid</span>
+						<span className="nb-label mb-1 block">{t("Amount paid")}</span>
 						<input
 							className="nb-input tabular"
 							type="number"
@@ -189,7 +190,7 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 				{insuranceSplit.mode !== 'None' ? (
 					<div className="rounded-lg border border-surface-line px-3 py-3 text-sm">
 						<p className="mb-2 font-medium text-ink">
-							{patientIns?.insurance_provider || 'Insurance'} · {insuranceSplit.label}
+							{t(patientIns?.insurance_provider || 'Insurance')} · {insuranceSplit.label}
 						</p>
 						<div className="mb-2 h-2 overflow-hidden rounded-full bg-surface-muted">
 							<div
@@ -198,11 +199,11 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 							/>
 						</div>
 						<div className="flex justify-between gap-2 text-ink/55">
-							<span>Insurer covers</span>
+							<span>{t("Insurer covers")}</span>
 							<span className="tabular text-success">{egp(insuranceSplit.covered)}</span>
 						</div>
 						<div className="mt-1 flex justify-between gap-2 text-ink/55">
-							<span>Patient share (before discount)</span>
+							<span>{t("Patient share (before discount)")}</span>
 							<span className="tabular">{egp(insuranceSplit.patientPays)}</span>
 						</div>
 					</div>
@@ -210,11 +211,11 @@ export function PaymentModal({ open, row, onClose, onSaved }: Props) {
 
 				<div className="rounded-lg bg-surface-muted px-3 py-3 text-sm">
 					<div className="flex justify-between gap-2">
-						<span className="text-ink/55">Amount due (patient)</span>
+						<span className="text-ink/55">{t("Amount due (patient)")}</span>
 						<span className="tabular font-semibold">{egp(previewDue)}</span>
 					</div>
 					<div className="mt-1 flex justify-between gap-2">
-						<span className="text-ink/55">Remaining</span>
+						<span className="text-ink/55">{t("Remaining")}</span>
 						<span className="tabular font-semibold">{egp(remaining)}</span>
 					</div>
 				</div>

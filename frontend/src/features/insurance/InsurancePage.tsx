@@ -8,6 +8,7 @@ import { errMessage, useFrappeGetDocList, useFrappeUpdateDoc } from '@/lib/frapp
 import { egp } from '@/lib/format'
 import { coverageBadgeText, splitInsuranceCoverage } from '@/lib/insurance'
 
+import { t } from '@/lib/i18n'
 type InsuredPatient = {
 	name: string
 	patient_name?: string
@@ -155,7 +156,7 @@ export function InsurancePage() {
 					draft.insurance_coverage_type === 'Fixed Amount' ? Number(draft.insurance_coverage_amount) || 0 : 0,
 			}
 			await updateDoc('Patient', editing.name, payload)
-			setMsg('Insurance saved')
+			setMsg(t("Insurance saved"))
 			await mutate()
 			if (!payload.has_insurance) {
 				setEditing(null)
@@ -178,13 +179,13 @@ export function InsurancePage() {
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Billing"
-				title="Insurance"
-				subtitle="Set how much of each visit the insurer covers — by percent or fixed amount."
+				eyebrow={t("Billing")}
+				title={t("Insurance")}
+				subtitle={t("Set how much of each visit the insurer covers — by percent or fixed amount.")}
 				actions={
 					<button type="button" className="nb-btn-primary" onClick={() => setPickOpen(true)}>
 						<IconShield size={16} />
-						Add insurance
+						{t("Add insurance")}
 					</button>
 				}
 			/>
@@ -196,21 +197,21 @@ export function InsurancePage() {
 				</div>
 			) : null}
 			{loadError ? <ErrorBlock message={errMessage(loadError)} /> : null}
-			{isLoading ? <LoadingBlock label="Loading insurance…" /> : null}
+			{isLoading ? <LoadingBlock label={t("Loading insurance…")} /> : null}
 
 			{!isLoading ? (
 				<div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
 					<section className="nb-panel p-4">
 						<input
 							className="nb-input mb-3"
-							placeholder="Search insured patients / provider / policy"
+							placeholder={t("Search insured patients / provider / policy")}
 							value={query}
 							onChange={(e) => setQuery(e.target.value)}
 						/>
 						{rows.length === 0 ? (
 							<EmptyState
-								title="No insured patients yet"
-								body="Add insurance for a patient to track coverage of visit totals."
+								title={t("No insured patients yet")}
+								body={t("Add insurance for a patient to track coverage of visit totals.")}
 							/>
 						) : (
 							<ul className="divide-y divide-surface-line">
@@ -221,7 +222,7 @@ export function InsurancePage() {
 										<li key={row.name}>
 											<button
 												type="button"
-												className={`flex w-full items-start justify-between gap-3 px-2 py-3 text-left transition hover:bg-surface-muted ${
+												className={`flex w-full items-start justify-between gap-3 px-2 py-3 text-start transition hover:bg-surface-muted ${
 													active ? 'bg-surface-muted' : ''
 												}`}
 												onClick={() => openEdit(row)}
@@ -229,10 +230,10 @@ export function InsurancePage() {
 												<div>
 													<p className="font-semibold text-ink">{row.patient_name || row.name}</p>
 													<p className="text-sm text-ink/55">
-														{row.insurance_provider || 'No provider'} · {row.mobile || '—'}
+														{row.insurance_provider || t("No provider")} · {row.mobile || '—'}
 													</p>
 												</div>
-												{badge ? <SoftBadge tone="muted">{badge}</SoftBadge> : <SoftBadge>Not insured</SoftBadge>}
+												{badge ? <SoftBadge tone="muted">{badge}</SoftBadge> : <SoftBadge>{t("Not insured")}</SoftBadge>}
 											</button>
 										</li>
 									)
@@ -243,15 +244,15 @@ export function InsurancePage() {
 
 					<section className="nb-panel p-5">
 						{!editing ? (
-							<EmptyState title="Select a patient" body="Choose someone on the left, or add insurance to a new patient." />
+							<EmptyState title={t("Select a patient")} body={t("Choose someone on the left, or add insurance to a new patient.")} />
 						) : (
 							<div className="space-y-4">
 								<div className="flex items-start justify-between gap-2">
 									<div>
-										<p className="nb-label">Editing</p>
+										<p className="nb-label">{t("Editing")}</p>
 										<p className="text-lg font-semibold text-brand">{editing.patient_name || editing.name}</p>
 										<Link className="text-sm text-accent hover:underline" to={`/patients/${editing.name}`}>
-											Open profile
+											{t("Open profile")}
 										</Link>
 									</div>
 									<label className="flex items-center gap-2 text-sm">
@@ -260,23 +261,23 @@ export function InsurancePage() {
 											checked={!!draft.has_insurance}
 											onChange={(e) => setDraft({ ...draft, has_insurance: e.target.checked ? 1 : 0 })}
 										/>
-										Has insurance
+										{t("Has insurance")}
 									</label>
 								</div>
 
 								<div className="grid gap-3 sm:grid-cols-2">
 									<label className="block text-sm sm:col-span-2">
-										<span className="nb-label mb-1 block">Provider</span>
+										<span className="nb-label mb-1 block">{t("Provider")}</span>
 										<input
 											className="nb-input"
 											value={draft.insurance_provider}
 											onChange={(e) => setDraft({ ...draft, insurance_provider: e.target.value })}
-											placeholder="e.g. MetLife Egypt"
+											placeholder={t("e.g. MetLife Egypt")}
 											disabled={!draft.has_insurance}
 										/>
 									</label>
 									<label className="block text-sm">
-										<span className="nb-label mb-1 block">Policy number</span>
+										<span className="nb-label mb-1 block">{t("Policy number")}</span>
 										<input
 											className="nb-input"
 											value={draft.insurance_policy_number}
@@ -285,7 +286,7 @@ export function InsurancePage() {
 										/>
 									</label>
 									<label className="block text-sm">
-										<span className="nb-label mb-1 block">Member ID</span>
+										<span className="nb-label mb-1 block">{t("Member ID")}</span>
 										<input
 											className="nb-input"
 											value={draft.insurance_member_id}
@@ -294,7 +295,7 @@ export function InsurancePage() {
 										/>
 									</label>
 									<label className="block text-sm sm:col-span-2">
-										<span className="nb-label mb-1 block">Coverage of visit total</span>
+										<span className="nb-label mb-1 block">{t("Coverage of visit total")}</span>
 										<select
 											className="nb-input"
 											value={draft.insurance_coverage_type}
@@ -306,13 +307,13 @@ export function InsurancePage() {
 											}
 											disabled={!draft.has_insurance}
 										>
-											<option value="Percent">Percent of total</option>
-											<option value="Fixed Amount">Fixed amount</option>
+											<option value="Percent">{t("Percent of total")}</option>
+											<option value="Fixed Amount">{t("Fixed amount")}</option>
 										</select>
 									</label>
 									{draft.insurance_coverage_type === 'Percent' ? (
 										<label className="block text-sm sm:col-span-2">
-											<span className="nb-label mb-1 block">Insurance covers %</span>
+											<span className="nb-label mb-1 block">{t("Insurance covers %")}</span>
 											<input
 												className="nb-input tabular"
 												type="number"
@@ -325,7 +326,7 @@ export function InsurancePage() {
 										</label>
 									) : (
 										<label className="block text-sm sm:col-span-2">
-											<span className="nb-label mb-1 block">Insurance covers (EGP)</span>
+											<span className="nb-label mb-1 block">{t("Insurance covers (EGP)")}</span>
 											<input
 												className="nb-input tabular"
 												type="number"
@@ -337,7 +338,7 @@ export function InsurancePage() {
 										</label>
 									)}
 									<label className="block text-sm sm:col-span-2">
-										<span className="nb-label mb-1 block">Notes</span>
+										<span className="nb-label mb-1 block">{t("Notes")}</span>
 										<textarea
 											className="nb-input min-h-[72px]"
 											value={draft.insurance_notes}
@@ -349,9 +350,9 @@ export function InsurancePage() {
 
 								<div className="rounded-xl border border-surface-line bg-surface-muted/50 p-4">
 									<div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-										<p className="text-sm font-semibold text-brand">Coverage preview</p>
+										<p className="text-sm font-semibold text-brand">{t("Coverage preview")}</p>
 										<label className="flex items-center gap-2 text-xs text-ink/55">
-											Visit total
+											{t("Visit total")}
 											<input
 												className="nb-input !w-24 !py-1 tabular"
 												type="number"
@@ -369,15 +370,15 @@ export function InsurancePage() {
 									</div>
 									<div className="grid gap-1 text-sm sm:grid-cols-3">
 										<div>
-											<p className="nb-label">Visit</p>
+											<p className="nb-label">{t("Visit")}</p>
 											<p className="tabular font-semibold">{egp(preview.total)}</p>
 										</div>
 										<div>
-											<p className="nb-label">Insurance pays</p>
+											<p className="nb-label">{t("Insurance pays")}</p>
 											<p className="tabular font-semibold text-success">{egp(preview.covered)}</p>
 										</div>
 										<div>
-											<p className="nb-label">Patient pays</p>
+											<p className="nb-label">{t("Patient pays")}</p>
 											<p className="tabular font-semibold">{egp(preview.patientPays)}</p>
 										</div>
 									</div>
@@ -393,10 +394,10 @@ export function InsurancePage() {
 											setParams({})
 										}}
 									>
-										Close
+										{t("Close")}
 									</button>
 									<button type="button" className="nb-btn-primary" disabled={busy} onClick={() => void save()}>
-										{busy ? 'Saving…' : 'Save insurance'}
+										{busy ? t("Saving…") : t("Save insurance")}
 									</button>
 								</div>
 							</div>
@@ -408,28 +409,28 @@ export function InsurancePage() {
 			<Modal
 				open={pickOpen}
 				onClose={() => setPickOpen(false)}
-				title="Add insurance to patient"
+				title={t("Add insurance to patient")}
 				footer={
 					<button type="button" className="nb-btn-ghost" onClick={() => setPickOpen(false)}>
-						Cancel
+						{t("Cancel")}
 					</button>
 				}
 			>
 				<input
 					className="nb-input mb-3"
-					placeholder="Search uninsured patients"
+					placeholder={t("Search uninsured patients")}
 					value={pickQuery}
 					onChange={(e) => setPickQuery(e.target.value)}
 				/>
 				{candidates.length === 0 ? (
-					<p className="text-sm text-ink/55">No uninsured active patients match.</p>
+					<p className="text-sm text-ink/55">{t("No uninsured active patients match.")}</p>
 				) : (
 					<ul className="max-h-64 divide-y divide-surface-line overflow-auto rounded-lg border border-surface-line">
 						{candidates.map((row) => (
 							<li key={row.name}>
 								<button
 									type="button"
-									className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface-muted"
+									className="flex w-full flex-col items-start px-3 py-2 text-start hover:bg-surface-muted"
 									onClick={() => {
 										setPickOpen(false)
 										openEdit({ ...row, has_insurance: 1 })

@@ -1,6 +1,10 @@
-import { BrowserRouter } from 'react-router-dom'
+import { Route, Routes, BrowserRouter } from 'react-router-dom'
 import { AuthGate } from '@/components/layout/AuthGate'
+import { ToastProvider } from '@/components/ui/kit'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { SignupPage } from '@/features/auth/SignupPage'
 import { FrappeProvider, getSiteName } from '@/lib/frappe'
+import { I18nProvider } from '@/lib/i18n'
 import { SessionProvider } from '@/lib/session'
 import { AppRoutes } from '@/routes'
 
@@ -18,11 +22,24 @@ export default function App() {
 	return (
 		<FrappeProvider siteName={siteName} enableSocket>
 			<BrowserRouter basename={routerBasename()}>
-				<AuthGate>
-					<SessionProvider>
-						<AppRoutes />
-					</SessionProvider>
-				</AuthGate>
+				<I18nProvider>
+					<ToastProvider>
+						<Routes>
+							<Route path="login" element={<LoginPage />} />
+							<Route path="signup" element={<SignupPage />} />
+							<Route
+								path="*"
+								element={
+									<AuthGate>
+										<SessionProvider>
+											<AppRoutes />
+										</SessionProvider>
+									</AuthGate>
+								}
+							/>
+						</Routes>
+					</ToastProvider>
+				</I18nProvider>
 			</BrowserRouter>
 		</FrappeProvider>
 	)

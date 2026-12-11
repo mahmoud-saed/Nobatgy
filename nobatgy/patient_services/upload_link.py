@@ -12,6 +12,8 @@ import frappe
 from frappe import _
 from frappe.utils import get_url, now_datetime
 
+from nobatgy import tenancy
+
 ALLOWED_EXTENSIONS = frozenset({".pdf", ".jpg", ".jpeg", ".png", ".webp"})
 MAX_FILE_BYTES = 10 * 1024 * 1024
 CATEGORIES = ("Laboratory", "Radiology", "Pathology", "Other")
@@ -21,10 +23,10 @@ CATEGORIES = ("Laboratory", "Radiology", "Pathology", "Other")
 def create_upload_link(patient: str, clinic: str | None = None) -> dict[str, Any]:
 	"""Staff: issue a time-limited patient upload link."""
 	_require_staff()
-	if not patient or not frappe.db.exists("Patient", patient):
+	if not patient:
 		frappe.throw(_("Patient not found"))
-	if not clinic:
-		clinic = frappe.db.get_value("Patient", patient, "clinic")
+	clinic = tenancy.require_clinic()
+	tenancy.assert_same_clinic("Patient", patient, clinic)
 
 	link = frappe.get_doc(
 		{
@@ -48,6 +50,7 @@ def create_upload_link(patient: str, clinic: str | None = None) -> dict[str, Any
 @frappe.whitelist()
 def revoke_upload_links(patient: str) -> dict[str, Any]:
 	_require_staff()
+	tenancy.assert_same_clinic("Patient", patient)
 	rows = frappe.get_all(
 		"Investigation Upload Link",
 		filters={"patient": patient, "revoked": 0},
@@ -229,3 +232,4 @@ def _require_staff() -> None:
 		{"System Manager", "Nobatgy Clinic Admin", "Nobatgy Doctor", "Nobatgy Receptionist"}
 	):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	tenancy.require_clinic()

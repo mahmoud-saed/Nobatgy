@@ -5,6 +5,7 @@ import { Modal } from '@/components/ui/Modal'
 import { errMessage, unwrapMessage, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 import type { PatientSearchHit } from '@/lib/types'
 
+import { t, intlLocale } from '@/lib/i18n'
 type PatientCard = {
 	name: string
 	patient_name?: string
@@ -47,7 +48,7 @@ function formatUpdated(value?: string) {
 	if (!value) return '—'
 	const d = new Date(value)
 	if (Number.isNaN(d.getTime())) return value
-	return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+	return d.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric' })
 }
 
 export function PatientsPage() {
@@ -96,12 +97,12 @@ export function PatientsPage() {
 			setHits(null)
 			return
 		}
-		const t = window.setTimeout(() => {
+		const tItem = window.setTimeout(() => {
 			void searchPatients({ query, limit: 24 })
 				.then((res) => setHits(unwrapMessage<PatientSearchHit[]>(res) || []))
 				.catch((e) => setSearchError(errMessage(e)))
 		}, 250)
-		return () => window.clearTimeout(t)
+		return () => window.clearTimeout(tItem)
 	}, [query, searchPatients])
 
 	const baseList: PatientCard[] = useMemo(() => {
@@ -181,21 +182,21 @@ export function PatientsPage() {
 	}
 
 	const filters: Array<{ key: FilterKey; label: string; count: number }> = [
-		{ key: 'all', label: 'All', count: counts.all },
-		{ key: 'active', label: 'Active', count: counts.active },
-		{ key: 'insured', label: 'Insured', count: counts.insured },
-		{ key: 'family', label: 'Family', count: counts.family },
+		{ key: 'all', label: t("All"), count: counts.all },
+		{ key: 'active', label: t("Active"), count: counts.active },
+		{ key: 'insured', label: t("Insured"), count: counts.insured },
+		{ key: 'family', label: t("Family"), count: counts.family },
 	]
 
 	return (
 		<div>
 			<PageHeader
-				eyebrow="Registry"
-				title="Patients"
+				eyebrow={t("Registry")}
+				title={t("Patients")}
 				subtitle={`${counts.active} active · search by name or phone`}
 				actions={
 					<button type="button" className="nb-btn-primary" onClick={() => setOpenCreate(true)}>
-						+ New patient
+						{t("+ New patient")}
 					</button>
 				}
 			/>
@@ -203,7 +204,7 @@ export function PatientsPage() {
 			<div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 				<input
 					className="nb-input max-w-xl"
-					placeholder="Search name / phone…"
+					placeholder={t("Search name / phone…")}
 					value={query}
 					onChange={(e) => {
 						setSearchError(null)
@@ -219,7 +220,7 @@ export function PatientsPage() {
 							className={filter === f.key ? 'nb-tab-active' : 'nb-tab border border-surface-line bg-paper'}
 						>
 							{f.label}
-							<span className="tabular ml-1 text-xs opacity-70">{f.count}</span>
+							<span className="tabular ms-1 text-xs opacity-70">{f.count}</span>
 						</button>
 					))}
 				</div>
@@ -229,7 +230,7 @@ export function PatientsPage() {
 			{isLoading && !hits ? <LoadingBlock /> : null}
 			{error ? <ErrorBlock message={errMessage(error)} /> : null}
 			{!isLoading && !list.length ? (
-				<EmptyState title="No patients found" body="Try another search or register a new patient." />
+				<EmptyState title={t("No patients found")} body={t("Try another search or register a new patient.")} />
 			) : null}
 
 			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -246,45 +247,45 @@ export function PatientsPage() {
 									<Link to={`/patients/${p.name}`} className="block truncate text-sm font-semibold text-ink hover:text-brand">
 										{p.patient_name || p.name}
 									</Link>
-									<p className="mt-0.5 truncate text-xs text-ink/45">{p.mobile || 'No mobile'}</p>
+									<p className="mt-0.5 truncate text-xs text-ink/45">{p.mobile || t("No mobile")}</p>
 								</div>
 								<span className={`nb-chip shrink-0 ${active ? 'bg-success-surface text-success-text' : 'bg-surface-muted text-ink/50'}`}>
-									{p.status || 'Active'}
+									{t(p.status || 'Active')}
 								</span>
 							</div>
 
 							<div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-surface-muted px-3 py-2.5">
 								<div>
-									<p className="nb-label">Sex / age</p>
+									<p className="nb-label">{t("Sex / age")}</p>
 									<p className="mt-0.5 text-sm font-semibold text-ink">
 										{p.sex || '—'}
 										{age != null ? ` · ${age}` : ''}
 									</p>
 								</div>
 								<div>
-									<p className="nb-label">Insurance</p>
+									<p className="nb-label">{t("Insurance")}</p>
 									<p className="mt-0.5 truncate text-sm font-semibold text-ink">
-										{p.has_insurance ? p.insurance_provider || 'Yes' : 'None'}
+										{p.has_insurance ? p.insurance_provider || t("Yes") : t("None")}
 									</p>
 								</div>
 								<div>
-									<p className="nb-label">Updated</p>
+									<p className="nb-label">{t("Updated")}</p>
 									<p className="mt-0.5 text-sm font-semibold text-ink">{formatUpdated(p.modified)}</p>
 								</div>
 							</div>
 
 							<div className="mt-3 flex flex-wrap gap-1.5">
 								{p.clinic ? <span className="nb-chip bg-brand/10 text-brand">{p.clinic}</span> : null}
-								{p.family_account ? <span className="nb-chip bg-info-surface text-info-text">Family</span> : null}
-								{p.whatsapp_consent ? <span className="nb-chip bg-warning-surface text-warning-text">WhatsApp</span> : null}
+								{p.family_account ? <span className="nb-chip bg-info-surface text-info-text">{t("Family")}</span> : null}
+								{p.whatsapp_consent ? <span className="nb-chip bg-warning-surface text-warning-text">{t("WhatsApp")}</span> : null}
 							</div>
 
 							<div className="mt-4 grid grid-cols-2 gap-2">
 								<Link to={`/patients/${p.name}/timeline`} className="nb-btn-ghost !py-2 text-xs">
-									Timeline
+									{t("Timeline")}
 								</Link>
 								<Link to={`/patients/${p.name}`} className="nb-btn-primary !py-2 text-xs">
-									Open profile
+									{t("Open profile")}
 								</Link>
 							</div>
 						</article>
@@ -295,24 +296,24 @@ export function PatientsPage() {
 			<Modal
 				open={openCreate}
 				onClose={() => setOpenCreate(false)}
-				title="Register patient"
+				title={t("Register patient")}
 				footer={
 					<div className="flex justify-end gap-2">
 						<button type="button" className="nb-btn-ghost" onClick={() => setOpenCreate(false)}>
-							Cancel
+							{t("Cancel")}
 						</button>
 						<button type="button" className="nb-btn-accent" disabled={!firstName || !mobile || creating} onClick={() => void onCreate()}>
-							{creating ? 'Saving…' : 'Create'}
+							{creating ? t("Saving…") : t("Create")}
 						</button>
 					</div>
 				}
 			>
 				<div className="space-y-3">
 					{createError ? <div className="nb-alert-error">{createError}</div> : null}
-					<input className="nb-input" placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-					<input className="nb-input" placeholder="Mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+					<input className="nb-input" placeholder={t("First name")} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+					<input className="nb-input" placeholder={t("Mobile")} value={mobile} onChange={(e) => setMobile(e.target.value)} />
 					<select className="nb-input" value={clinic} onChange={(e) => setClinic(e.target.value)}>
-						<option value="">Clinic (optional)</option>
+						<option value="">{t("Clinic (optional)")}</option>
 						{(clinics || []).map((c) => (
 							<option key={c.name} value={c.name}>
 								{c.clinic_name || c.name}

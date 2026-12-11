@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { t } from '@/lib/i18n'
 export function HandwritingPad({ onSave, saving }: { onSave: (dataUrl: string) => void; saving?: boolean }) {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null)
 	const drawing = useRef(false)
@@ -67,7 +68,7 @@ export function HandwritingPad({ onSave, saving }: { onSave: (dataUrl: string) =
 						ctx.fillRect(0, 0, canvas.width, canvas.height)
 					}}
 				>
-					Clear
+					{t("Clear")}
 				</button>
 				<button
 					type="button"
@@ -78,7 +79,7 @@ export function HandwritingPad({ onSave, saving }: { onSave: (dataUrl: string) =
 						if (dataUrl) onSave(dataUrl)
 					}}
 				>
-					{saving ? 'Saving…' : 'Save handwriting'}
+					{saving ? t("Saving…") : t("Save handwriting")}
 				</button>
 			</div>
 		</div>

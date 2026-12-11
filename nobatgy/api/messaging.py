@@ -8,6 +8,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from nobatgy import tenancy
 from nobatgy.messaging.constants import (
 	EVENT_APPOINTMENT_REMINDER,
 	EVENT_BOOKING_CONFIRMATION,
@@ -45,7 +46,7 @@ def resend_appointment_message(
 	if not resolved_event:
 		frappe.throw(_("Unsupported event type: {0}").format(event_type))
 
-	doc = frappe.get_doc("Appointment", appointment)
+	doc = tenancy.get_tenant_doc("Appointment", appointment)
 	if not doc.patient:
 		return {"queued": False, "log": None, "reason": "No patient linked"}
 

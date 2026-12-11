@@ -17,7 +17,9 @@ class QueueViewLink(Document):
 
 
 def _default_queue_expiry(appointment: str):
-	appt_date = frappe.db.get_value("Appointment", appointment, "appointment_date")
-	hours = frappe.db.get_single_value("Clinic Settings", "queue_link_extra_hours") or 6
+	from nobatgy.tenancy import get_clinic_setting
+
+	appt_date, clinic = frappe.db.get_value("Appointment", appointment, ["appointment_date", "clinic"])
+	hours = get_clinic_setting("queue_link_extra_hours", clinic) or 6
 	day_end = get_datetime(f"{getdate(appt_date)} 23:59:59")
 	return add_to_date(day_end, hours=int(hours))

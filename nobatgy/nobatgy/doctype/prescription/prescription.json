@@ -19,6 +19,7 @@
   "prescription_date",
   "section_items",
   "items",
+  "investigations",
   "section_meta",
   "notes",
   "approved_on",
@@ -121,8 +122,13 @@
    "fieldname": "items",
    "fieldtype": "Table",
    "label": "Items",
-   "options": "Prescription Item",
-   "reqd": 1
+   "options": "Prescription Item"
+  },
+  {
+   "fieldname": "investigations",
+   "fieldtype": "Table",
+   "label": "Requested Investigations",
+   "options": "Prescription Investigation"
   },
   {
    "fieldname": "section_meta",
@@ -150,7 +156,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 21:00:00.000000",
+ "modified": "2026-12-11 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Prescription",

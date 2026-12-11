@@ -15,7 +15,9 @@ class SecureDocumentLink(Document):
 		if not self.created_by_user:
 			self.created_by_user = frappe.session.user
 		if not self.expires_on:
-			hours = frappe.db.get_single_value("Clinic Settings", "document_share_expiry_hours") or 72
+			from nobatgy.tenancy import get_clinic_setting
+
+			hours = get_clinic_setting("document_share_expiry_hours", self.clinic) or 72
 			self.expires_on = add_to_date(now_datetime(), hours=int(hours))
 
 	def validate(self):

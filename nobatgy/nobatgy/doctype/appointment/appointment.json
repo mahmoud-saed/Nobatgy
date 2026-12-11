@@ -21,6 +21,7 @@
   "appointment_time",
   "column_break_3",
   "consultation_type",
+  "consultation_type_name",
   "consultation_price",
   "queue_number",
   "section_billing",
@@ -30,14 +31,22 @@
   "column_break_billing",
   "discount_amount",
   "amount_due",
+  "amount_paid",
   "paid_on",
   "section_insurance",
+  "insurance_company",
   "insurance_provider",
   "insurance_policy_number",
   "column_break_ins",
   "insurance_member_id",
   "insurance_card",
   "insurance_notes",
+  "column_break_ins_cov",
+  "insurance_coverage_type",
+  "insurance_coverage_percent",
+  "insurance_coverage_amount",
+  "insurance_covered",
+  "approval_number",
   "section_timing",
   "arrival_time",
   "called_in_time",
@@ -49,7 +58,25 @@
   "patient_confirmation",
   "column_break_wa",
   "reminder_sent_on",
-  "no_show_recovery_sent_on"
+  "no_show_recovery_sent_on",
+  "section_intake",
+  "chief_complaint",
+  "intake_notes",
+  "column_break_vitals_1",
+  "bp_systolic",
+  "bp_diastolic",
+  "pulse",
+  "respiratory_rate",
+  "column_break_vitals_2",
+  "temperature",
+  "spo2",
+  "blood_sugar",
+  "column_break_vitals_3",
+  "weight",
+  "height",
+  "bmi",
+  "intake_by",
+  "intake_on"
  ],
  "fields": [
   {
@@ -171,6 +198,13 @@
    "reqd": 1
   },
   {
+   "fieldname": "consultation_type_name",
+   "fieldtype": "Data",
+   "label": "Service Name",
+   "fetch_from": "consultation_type.type_name",
+   "read_only": 1
+  },
+  {
    "fieldname": "consultation_price",
    "fieldtype": "Currency",
    "label": "Consultation Price (EGP)",
@@ -228,6 +262,12 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "fieldname": "amount_paid",
+   "fieldtype": "Currency",
+   "label": "Amount Paid (EGP)"
+  },
+  {
    "fieldname": "paid_on",
    "fieldtype": "Datetime",
    "label": "Paid On",
@@ -235,16 +275,24 @@
   },
   {
    "collapsible": 1,
-   "depends_on": "eval:doc.payment_method=='Insurance' || doc.payment_method=='Mixed' || doc.insurance_provider",
+   "depends_on": "eval:doc.payment_method=='Insurance' || doc.payment_method=='Mixed' || doc.insurance_company",
    "fieldname": "section_insurance",
    "fieldtype": "Section Break",
    "label": "Insurance"
   },
   {
+   "fieldname": "insurance_company",
+   "fieldtype": "Link",
+   "label": "Insurance Company",
+   "options": "Insurance Company",
+   "in_standard_filter": 1
+  },
+  {
    "fieldname": "insurance_provider",
-   "fieldtype": "Autocomplete",
-   "label": "Insurance Provider",
-   "options": "AXA\nAllianz\nBupa Egypt\nIntact\nMednet\nMedright\nMetLife\nMisr Insurance\nNextCare\nOther"
+   "fieldtype": "Data",
+   "label": "Insurance Provider Name",
+   "fetch_from": "insurance_company.company_name",
+   "read_only": 1
   },
   {
    "fieldname": "insurance_policy_number",
@@ -269,6 +317,38 @@
    "fieldname": "insurance_notes",
    "fieldtype": "Small Text",
    "label": "Insurance Notes"
+  },
+  {
+   "fieldname": "column_break_ins_cov",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "insurance_coverage_type",
+   "fieldtype": "Select",
+   "label": "Coverage Type",
+   "options": "\nPercent\nFixed Amount"
+  },
+  {
+   "fieldname": "insurance_coverage_percent",
+   "fieldtype": "Percent",
+   "label": "Coverage %"
+  },
+  {
+   "fieldname": "insurance_coverage_amount",
+   "fieldtype": "Currency",
+   "label": "Coverage Amount"
+  },
+  {
+   "fieldname": "insurance_covered",
+   "fieldtype": "Currency",
+   "label": "Insurer Share",
+   "read_only": 1,
+   "description": "Amount the insurance company owes for this visit."
+  },
+  {
+   "fieldname": "approval_number",
+   "fieldtype": "Data",
+   "label": "Approval Number"
   },
   {
    "fieldname": "section_timing",
@@ -338,11 +418,107 @@
    "fieldtype": "Datetime",
    "label": "No-show Recovery Sent On",
    "read_only": 1
+  },
+  {
+   "fieldname": "section_intake",
+   "fieldtype": "Section Break",
+   "label": "Intake (before the doctor)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "chief_complaint",
+   "fieldtype": "Small Text",
+   "label": "Chief Complaint"
+  },
+  {
+   "fieldname": "intake_notes",
+   "fieldtype": "Small Text",
+   "label": "Intake Notes"
+  },
+  {
+   "fieldname": "column_break_vitals_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bp_systolic",
+   "fieldtype": "Int",
+   "label": "BP Systolic (mmHg)"
+  },
+  {
+   "fieldname": "bp_diastolic",
+   "fieldtype": "Int",
+   "label": "BP Diastolic (mmHg)"
+  },
+  {
+   "fieldname": "pulse",
+   "fieldtype": "Int",
+   "label": "Pulse (bpm)"
+  },
+  {
+   "fieldname": "respiratory_rate",
+   "fieldtype": "Int",
+   "label": "Respiratory Rate (/min)"
+  },
+  {
+   "fieldname": "column_break_vitals_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "temperature",
+   "fieldtype": "Float",
+   "label": "Temperature (°C)",
+   "precision": "1"
+  },
+  {
+   "fieldname": "spo2",
+   "fieldtype": "Int",
+   "label": "SpO2 (%)"
+  },
+  {
+   "fieldname": "blood_sugar",
+   "fieldtype": "Int",
+   "label": "Random Blood Sugar (mg/dL)"
+  },
+  {
+   "fieldname": "column_break_vitals_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "weight",
+   "fieldtype": "Float",
+   "label": "Weight (kg)",
+   "precision": "1"
+  },
+  {
+   "fieldname": "height",
+   "fieldtype": "Float",
+   "label": "Height (cm)",
+   "precision": "1"
+  },
+  {
+   "fieldname": "bmi",
+   "fieldtype": "Float",
+   "label": "BMI",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "intake_by",
+   "fieldtype": "Link",
+   "label": "Intake By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "intake_on",
+   "fieldtype": "Datetime",
+   "label": "Intake On",
+   "read_only": 1
   }
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-11-10 14:35:00.000000",
+ "modified": "2026-12-11 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Appointment",

@@ -30,15 +30,31 @@ def send_due_follow_up_reminders() -> None:
 		frappe.log_error(title="Nobatgy follow-up reminders job failed", message=frappe.get_traceback())
 
 
+def _whatsapp_clinics() -> list[str]:
+	"""Clinics that opted into WhatsApp (only when the platform provider is enabled)."""
+	if not frappe.db.get_single_value("Clinic Settings", "whatsapp_enabled"):
+		return []
+	return frappe.get_all(
+		"Clinic",
+		filters={
+			"whatsapp_enabled": 1,
+			"is_active": 1,
+			"subscription_status": ["not in", ["Suspended", "Cancelled"]],
+		},
+		pluck="name",
+	)
+
+
 def _send_due_appointment_reminders() -> None:
-	settings = frappe.get_cached_doc("Clinic Settings")
-	if not settings.whatsapp_enabled:
-		return
+	from nobatgy.messaging.service import messaging_settings
 
-	hours = int(settings.reminder_hours_before or 24)
-	if hours <= 0:
-		return
+	for clinic in _whatsapp_clinics():
+		hours = messaging_settings(clinic).reminder_hours_before or 24
+		if hours > 0:
+			_send_clinic_appointment_reminders(clinic, hours)
 
+
+def _send_clinic_appointment_reminders(clinic: str, hours: int) -> None:
 	now = now_datetime()
 	window_end = now + timedelta(hours=hours)
 	# Look at today and tomorrow (covers overnight windows); filter precisely in Python.
@@ -47,6 +63,7 @@ def _send_due_appointment_reminders() -> None:
 	rows = frappe.get_all(
 		"Appointment",
 		filters={
+			"clinic": clinic,
 			"queue_status": "Booked",
 			"reminder_sent_on": ["is", "not set"],
 			"appointment_date": ["in", list(dates)],
@@ -81,13 +98,14 @@ def _send_due_appointment_reminders() -> None:
 
 
 def _send_due_follow_up_reminders() -> None:
-	settings = frappe.get_cached_doc("Clinic Settings")
-	if not settings.whatsapp_enabled:
+	clinics = _whatsapp_clinics()
+	if not clinics:
 		return
 
 	rows = frappe.get_all(
 		"Clinical Note",
 		filters={
+			"clinic": ["in", clinics],
 			"note_status": "Approved",
 			"follow_up_date": today(),
 			"follow_up_reminder_sent_on": ["is", "not set"],

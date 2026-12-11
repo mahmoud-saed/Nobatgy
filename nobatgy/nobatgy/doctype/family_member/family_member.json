@@ -30,7 +30,7 @@
    "fieldname": "relationship",
    "fieldtype": "Select",
    "label": "Relationship",
-   "options": "Self\nSpouse\nSon\nDaughter\nFather\nMother\nSibling\nOther",
+   "options": "Self\nSpouse\nSon\nDaughter\nFather\nMother\nBrother\nSister\nSibling\nGrandfather\nGrandmother\nGrandson\nGranddaughter\nGuardian\nOther",
    "reqd": 1,
    "in_list_view": 1
   },

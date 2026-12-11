@@ -79,7 +79,7 @@ def _run_family() -> dict[str, str]:
 	assert len(members) >= 2
 	assert all("patient_name" in m and "relationship" in m for m in members)
 	# No clinical fields leaked
-	forbidden = {"diagnosis", "attach", "clinical_note", "prescription", "national_id", "dob"}
+	forbidden = {"diagnosis", "attach", "clinical_note", "prescription", "dob"}
 	for m in members:
 		assert not forbidden.intersection(m.keys())
 	results["t14_members_api"] = "ok"

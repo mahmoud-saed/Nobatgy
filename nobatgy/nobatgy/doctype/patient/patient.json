@@ -12,7 +12,6 @@
   "column_break_1",
   "sex",
   "dob",
-  "national_id",
   "status",
   "section_demographics",
   "blood_group",
@@ -34,11 +33,15 @@
   "whatsapp_consent",
   "section_insurance",
   "has_insurance",
+  "insurance_company",
   "insurance_provider",
   "column_break_ins",
   "insurance_policy_number",
   "insurance_member_id",
   "insurance_card",
+  "insurance_coverage_type",
+  "insurance_coverage_percent",
+  "insurance_coverage_amount",
   "insurance_notes",
   "section_notes",
   "medical_history_summary"
@@ -91,12 +94,6 @@
    "fieldname": "dob",
    "fieldtype": "Date",
    "label": "Date of Birth"
-  },
-  {
-   "fieldname": "national_id",
-   "fieldtype": "Data",
-   "label": "National ID",
-   "in_standard_filter": 1
   },
   {
    "fieldname": "status",
@@ -233,11 +230,20 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "insurance_company",
+   "fieldtype": "Link",
+   "label": "Insurance Company",
+   "options": "Insurance Company",
+   "depends_on": "eval:doc.has_insurance",
+   "in_standard_filter": 1
+  },
+  {
    "depends_on": "eval:doc.has_insurance",
    "fieldname": "insurance_provider",
-   "fieldtype": "Autocomplete",
-   "label": "Insurance Provider",
-   "options": "AXA\nAllianz\nBupa Egypt\nIntact\nMednet\nMedright\nMetLife\nMisr Insurance\nNextCare\nOther"
+   "fieldtype": "Data",
+   "label": "Insurance Provider Name",
+   "fetch_from": "insurance_company.company_name",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_ins",
@@ -263,6 +269,31 @@
   },
   {
    "depends_on": "eval:doc.has_insurance",
+   "default": "Percent",
+   "fieldname": "insurance_coverage_type",
+   "fieldtype": "Select",
+   "label": "Coverage Type",
+   "options": "Percent\nFixed Amount",
+   "description": "How much of the visit total the insurer covers."
+  },
+  {
+   "depends_on": "eval:doc.has_insurance && doc.insurance_coverage_type=='Percent'",
+   "default": "80",
+   "fieldname": "insurance_coverage_percent",
+   "fieldtype": "Percent",
+   "label": "Coverage %",
+   "description": "Share of the visit total paid by insurance (e.g. 80)."
+  },
+  {
+   "depends_on": "eval:doc.has_insurance && doc.insurance_coverage_type=='Fixed Amount'",
+   "default": "0",
+   "fieldname": "insurance_coverage_amount",
+   "fieldtype": "Currency",
+   "label": "Coverage Amount",
+   "description": "Fixed amount the insurer pays toward each visit."
+  },
+  {
+   "depends_on": "eval:doc.has_insurance",
    "fieldname": "insurance_notes",
    "fieldtype": "Small Text",
    "label": "Insurance Notes"
@@ -280,7 +311,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-11-10 14:30:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Patient",
@@ -355,5 +386,5 @@
  "autoname": "naming_series:",
  "naming_rule": "By \"Naming Series\" field",
  "title_field": "patient_name",
- "search_fields": "patient_name,mobile,mobile_normalized,national_id"
+ "search_fields": "patient_name,mobile,mobile_normalized"
 }

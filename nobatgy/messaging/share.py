@@ -170,10 +170,14 @@ def _assert_shareable(doctype: str, name: str) -> None:
 
 
 def _require_share_permission(doctype: str, name: str) -> None:
+	from nobatgy import tenancy
+
 	roles = set(frappe.get_roles())
-	if roles.intersection({"System Manager", "Nobatgy Clinic Admin", "Nobatgy Doctor"}):
-		return
-	frappe.throw(_("Not permitted to share documents"), frappe.PermissionError)
+	if not roles.intersection({"System Manager", "Nobatgy Clinic Admin", "Nobatgy Doctor"}):
+		frappe.throw(_("Not permitted to share documents"), frappe.PermissionError)
+	if doctype not in SHAREABLE:
+		frappe.throw(_("Only Clinical Note and Prescription can be shared"))
+	tenancy.assert_same_clinic(doctype, name)
 
 
 def _document_share_meta(doctype: str, name: str) -> dict[str, Any]:

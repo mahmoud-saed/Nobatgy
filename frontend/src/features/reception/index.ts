@@ -1,0 +1,5 @@
+export { ReceptionPage } from './ReceptionPage'
+export { BookAppointmentModal } from './BookAppointmentModal'
+export { PaymentModal } from './PaymentModal'
+export { EditAppointmentModal } from './EditAppointmentModal'
+export { PatientSidePanel } from './PatientSidePanel'

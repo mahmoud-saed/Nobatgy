@@ -15,6 +15,8 @@ import frappe
 from frappe import _
 from frappe.utils import get_url, now_datetime
 
+from nobatgy import tenancy
+
 
 def ensure_queue_link_for_appointment(appointment: str) -> str | None:
 	"""Create an active Queue View Link if missing. Returns token or None."""
@@ -41,8 +43,9 @@ def on_appointment_waiting(appointment_name: str) -> None:
 def get_or_create_queue_link(appointment: str) -> dict[str, Any]:
 	"""Staff: return active queue URL for an appointment (create if needed)."""
 	_require_staff()
-	if not appointment or not frappe.db.exists("Appointment", appointment):
+	if not appointment:
 		frappe.throw(_("Appointment not found"))
+	tenancy.assert_same_clinic("Appointment", appointment)
 	token = _ensure_queue_link(appointment)
 	if not token:
 		frappe.throw(_("Could not create queue link"))
@@ -58,6 +61,7 @@ def get_queue_url(token: str) -> str:
 @frappe.whitelist()
 def revoke_queue_links(appointment: str) -> dict[str, Any]:
 	_require_staff()
+	tenancy.assert_same_clinic("Appointment", appointment)
 	rows = frappe.get_all(
 		"Queue View Link",
 		filters={"appointment": appointment, "revoked": 0},
@@ -179,3 +183,4 @@ def _require_staff() -> None:
 		{"System Manager", "Nobatgy Clinic Admin", "Nobatgy Receptionist", "Nobatgy Doctor"}
 	):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	tenancy.require_clinic()

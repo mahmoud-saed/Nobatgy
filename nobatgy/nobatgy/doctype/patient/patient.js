@@ -119,9 +119,6 @@ frappe.ui.form.on('Patient', {
 	mobile(frm) {
 		schedule_duplicate_check(frm);
 	},
-	national_id(frm) {
-		schedule_duplicate_check(frm);
-	},
 });
 
 function set_full_name(frm) {
@@ -138,7 +135,7 @@ function schedule_duplicate_check(frm) {
 }
 
 function check_patient_duplicates(frm) {
-	if (!frm.doc.mobile && !frm.doc.national_id) {
+	if (!frm.doc.mobile) {
 		return;
 	}
 	const parts = [frm.doc.first_name, frm.doc.middle_name, frm.doc.last_name].filter(Boolean);
@@ -147,7 +144,6 @@ function check_patient_duplicates(frm) {
 		args: {
 			patient_name: parts.join(' '),
 			mobile: frm.doc.mobile,
-			national_id: frm.doc.national_id,
 			exclude: frm.is_new() ? null : frm.doc.name,
 			family_account: frm.doc.family_account,
 		},
@@ -156,7 +152,7 @@ function check_patient_duplicates(frm) {
 			const matches = data.matches || {};
 			if (data.blocking) {
 				const blockers = []
-					.concat(matches.national_id || [], matches.exact || [], matches.mobile || [])
+					.concat(matches.exact || [], matches.mobile || [])
 					.slice(0, 3);
 				const label = blockers.map((m) => `${m.patient_name} (${m.name})`).join(', ');
 				frm.dashboard.set_headline_alert(__('Duplicate phone / patient: {0}', [label]), 'red');

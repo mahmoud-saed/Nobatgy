@@ -1,0 +1,40 @@
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=/assets/nobatgy/frontend/ && yarn copy-html-entry",
+    "build:frappe": "yarn build && cd ../../.. && bench --site nobatgy.localhost clear-website-cache",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "copy-html-entry": "node ./scripts/copy-html-entry.mjs"
+  },
+  "dependencies": {
+    "@fontsource/aref-ruqaa": "5.2.5",
+    "@fontsource/aref-ruqaa-ink": "5.2.5",
+    "@fontsource/caveat": "5.2.5",
+    "@fontsource/ibm-plex-sans-arabic": "5.2.5",
+    "@fontsource/nothing-you-could-do": "5.2.5",
+    "@fontsource/reenie-beanie": "5.2.5",
+    "@phosphor-icons/react": "^2.1.10",
+    "frappe-react-sdk": "^1.17.1",
+    "geist": "^1.9.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "autoprefixer": "^10.6.2",
+    "oxlint": "^1.90.0",
+    "postcss": "^8.5.32",
+    "tailwindcss": "^3.4.19",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.6"
+  }
+}

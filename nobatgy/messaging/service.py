@@ -41,6 +41,7 @@ def enqueue_message(
 	clinic: str | None = None,
 	to_mobile: str | None = None,
 	context: dict[str, Any] | None = None,
+	force_resend: bool = False,
 ) -> str | None:
 	"""Create a WhatsApp Message Log and enqueue send when eligible.
 
@@ -57,6 +58,7 @@ def enqueue_message(
 			clinic=clinic,
 			to_mobile=to_mobile,
 			context=context or {},
+			force_resend=force_resend,
 		)
 	except Exception:
 		frappe.log_error(title="Nobatgy WhatsApp enqueue failed", message=frappe.get_traceback())
@@ -87,11 +89,11 @@ def _enqueue_message(
 	clinic: str | None,
 	to_mobile: str | None,
 	context: dict[str, Any],
+	force_resend: bool = False,
 ) -> str | None:
 	if event_type not in OUTBOUND_EVENTS:
 		frappe.throw(frappe._("Invalid WhatsApp event type: {0}").format(event_type))
 
-	settings = frappe.get_cached_doc("Clinic Settings")
 	resolved = _resolve_recipients(
 		patient=patient,
 		appointment=appointment,
@@ -102,6 +104,7 @@ def _enqueue_message(
 	appointment = resolved["appointment"]
 	clinic = resolved["clinic"]
 	mobile = resolved["mobile"]
+	settings = messaging_settings(clinic)
 
 	skip_reason = _skip_reason(
 		settings=settings,
@@ -111,6 +114,7 @@ def _enqueue_message(
 		reference_doctype=reference_doctype,
 		reference_name=reference_name,
 		mobile=mobile,
+		force_resend=force_resend,
 	)
 
 	body = ""
@@ -196,9 +200,12 @@ def _skip_reason(
 	reference_doctype: str | None,
 	reference_name: str | None,
 	mobile: str | None,
+	force_resend: bool = False,
 ) -> str | None:
+	if not settings.platform_enabled:
+		return "WhatsApp is not configured on the platform"
 	if not settings.whatsapp_enabled:
-		return "WhatsApp disabled in Clinic Settings"
+		return "WhatsApp disabled in clinic settings"
 
 	if not patient:
 		return "No patient linked"
@@ -210,24 +217,25 @@ def _skip_reason(
 	if not mobile:
 		return "Invalid or missing mobile number"
 
-	if event_type == EVENT_APPOINTMENT_REMINDER and appointment:
+	if event_type == EVENT_APPOINTMENT_REMINDER and appointment and not force_resend:
 		if frappe.db.get_value("Appointment", appointment, "reminder_sent_on"):
 			return "Reminder already sent for this appointment"
 
 	if event_type == EVENT_NO_SHOW_RECOVERY:
 		if not settings.no_show_recovery_enabled:
 			return "No-show recovery disabled"
-		if appointment and frappe.db.get_value("Appointment", appointment, "no_show_recovery_sent_on"):
-			return "No-show recovery already sent for this appointment"
-		cooldown = int(settings.no_show_cooldown_days or 0)
-		if patient and cooldown > 0 and _patient_has_recent_no_show_recovery(patient, cooldown):
-			return f"No-show recovery cooldown ({cooldown} days)"
+		if not force_resend:
+			if appointment and frappe.db.get_value("Appointment", appointment, "no_show_recovery_sent_on"):
+				return "No-show recovery already sent for this appointment"
+			cooldown = int(settings.no_show_cooldown_days or 0)
+			if patient and cooldown > 0 and _patient_has_recent_no_show_recovery(patient, cooldown):
+				return f"No-show recovery cooldown ({cooldown} days)"
 
 	if event_type == EVENT_FOLLOW_UP_REMINDER and reference_doctype == "Clinical Note" and reference_name:
 		if frappe.db.get_value("Clinical Note", reference_name, "follow_up_reminder_sent_on"):
 			return "Follow-up reminder already sent for this note"
 
-	if event_type == EVENT_BOOKING_CONFIRMATION and appointment:
+	if event_type == EVENT_BOOKING_CONFIRMATION and appointment and not force_resend:
 		existing = frappe.db.exists(
 			"WhatsApp Message Log",
 			{
@@ -244,6 +252,20 @@ def _skip_reason(
 		pass
 
 	return None
+
+
+def messaging_settings(clinic: str | None) -> frappe._dict:
+	"""Effective WhatsApp settings: platform provider switch AND the clinic's own toggles."""
+	from nobatgy.tenancy import clinic_flag, get_clinic_setting
+
+	platform_enabled = bool(frappe.db.get_single_value("Clinic Settings", "whatsapp_enabled"))
+	return frappe._dict(
+		platform_enabled=platform_enabled,
+		whatsapp_enabled=platform_enabled and bool(clinic) and clinic_flag("whatsapp_enabled", clinic),
+		no_show_recovery_enabled=clinic_flag("no_show_recovery_enabled", clinic),
+		no_show_cooldown_days=int(get_clinic_setting("no_show_cooldown_days", clinic) or 0),
+		reminder_hours_before=int(get_clinic_setting("reminder_hours_before", clinic) or 0),
+	)
 
 
 def _patient_has_recent_no_show_recovery(patient: str, cooldown_days: int) -> bool:

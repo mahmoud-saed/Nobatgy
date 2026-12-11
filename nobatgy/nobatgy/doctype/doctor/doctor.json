@@ -6,6 +6,7 @@
  "field_order": [
   "naming_series",
   "doctor_name",
+  "doctor_name_ar",
   "column_break_1",
   "specialty",
   "status",
@@ -16,7 +17,18 @@
   "mobile",
   "email",
   "section_branding",
-  "signature"
+  "signature",
+  "section_schedule",
+  "working_days",
+  "start_time",
+  "column_break_sched",
+  "end_time",
+  "room",
+  "color",
+  "section_bio",
+  "title_prefix",
+  "qualifications",
+  "bio"
  ],
  "fields": [
   {
@@ -34,6 +46,11 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "doctor_name_ar",
+   "fieldtype": "Data",
+   "label": "Doctor Name (Arabic)"
   },
   {
    "fieldname": "column_break_1",
@@ -99,11 +116,70 @@
    "fieldname": "signature",
    "fieldtype": "Attach Image",
    "label": "Signature Image"
+  },
+  {
+   "fieldname": "section_schedule",
+   "fieldtype": "Section Break",
+   "label": "Schedule",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "working_days",
+   "fieldtype": "Data",
+   "label": "Working Days",
+   "description": "Comma separated: Sat,Sun,Mon,Tue,Wed,Thu,Fri"
+  },
+  {
+   "fieldname": "start_time",
+   "fieldtype": "Time",
+   "label": "Start Time"
+  },
+  {
+   "fieldname": "column_break_sched",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "end_time",
+   "fieldtype": "Time",
+   "label": "End Time"
+  },
+  {
+   "fieldname": "room",
+   "fieldtype": "Data",
+   "label": "Room"
+  },
+  {
+   "fieldname": "color",
+   "fieldtype": "Color",
+   "label": "Calendar Color"
+  },
+  {
+   "fieldname": "section_bio",
+   "fieldtype": "Section Break",
+   "label": "Profile",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "title_prefix",
+   "fieldtype": "Select",
+   "label": "Title",
+   "options": "Dr.\nProf.\nConsultant\nSpecialist",
+   "default": "Dr."
+  },
+  {
+   "fieldname": "qualifications",
+   "fieldtype": "Small Text",
+   "label": "Qualifications"
+  },
+  {
+   "fieldname": "bio",
+   "fieldtype": "Small Text",
+   "label": "Bio"
   }
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-10-17 00:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Doctor",

@@ -24,11 +24,14 @@ def after_migrate() -> None:
 
 
 def create_roles() -> None:
+	"""SaaS tenants use the React SPA only — clinic roles never grant Desk access."""
 	for role in ROLES:
 		if not frappe.db.exists("Role", role):
-			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": role != "Nobatgy Patient"}).insert(
+			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 0}).insert(
 				ignore_permissions=True
 			)
+		elif frappe.db.get_value("Role", role, "desk_access"):
+			frappe.db.set_value("Role", role, "desk_access", 0)
 
 
 def ensure_clinic_settings() -> None:

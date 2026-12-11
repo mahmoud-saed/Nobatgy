@@ -16,6 +16,7 @@ class Appointment(Document):
 		self.calculate_billing()
 		self.validate_insurance_fields()
 		self.sync_payment_status()
+		self.update_intake()
 		if self.is_walk_in and not self.appointment_date:
 			self.appointment_date = today()
 		if self.is_walk_in and self.queue_status == "Booked":
@@ -40,6 +41,27 @@ class Appointment(Document):
 		on_appointment_after_insert(self)
 		issue_queue_link(self)
 
+	INTAKE_FIELDS = (
+		"chief_complaint",
+		"intake_notes",
+		"bp_systolic",
+		"bp_diastolic",
+		"pulse",
+		"respiratory_rate",
+		"temperature",
+		"spo2",
+		"blood_sugar",
+		"weight",
+		"height",
+	)
+
+	def update_intake(self):
+		weight, height = flt(self.weight), flt(self.height)
+		self.bmi = round(weight / ((height / 100.0) ** 2), 1) if weight > 0 and height > 0 else None
+		if any(self.has_value_changed(f) for f in self.INTAKE_FIELDS) and any(self.get(f) for f in self.INTAKE_FIELDS):
+			self.intake_by = frappe.session.user
+			self.intake_on = now_datetime()
+
 	def set_title(self):
 		doctor_name = frappe.db.get_value("Doctor", self.doctor, "doctor_name") if self.doctor else ""
 		self.title = f"{self.patient_name or self.patient} / {doctor_name or self.doctor}"
@@ -54,7 +76,8 @@ class Appointment(Document):
 		"""Prefill insurance snapshot from Patient when empty (visit keeps its own copy)."""
 		if not self.patient:
 			return
-		if self.insurance_provider and self.insurance_policy_number and self.insurance_card:
+		if self.insurance_company and self.insurance_policy_number and self.insurance_card:
+			self.apply_company_coverage_defaults()
 			return
 
 		row = frappe.db.get_value(
@@ -62,6 +85,10 @@ class Appointment(Document):
 			self.patient,
 			[
 				"has_insurance",
+				"insurance_company",
+				"insurance_coverage_type",
+				"insurance_coverage_percent",
+				"insurance_coverage_amount",
 				"insurance_provider",
 				"insurance_policy_number",
 				"insurance_member_id",
@@ -71,7 +98,15 @@ class Appointment(Document):
 			as_dict=True,
 		)
 		if not row or not row.has_insurance:
+			self.apply_company_coverage_defaults()
 			return
+
+		if not self.insurance_company and row.insurance_company:
+			self.insurance_company = row.insurance_company
+			if not self.insurance_coverage_type and row.insurance_coverage_type:
+				self.insurance_coverage_type = row.insurance_coverage_type
+				self.insurance_coverage_percent = row.insurance_coverage_percent
+				self.insurance_coverage_amount = row.insurance_coverage_amount
 
 		if not self.insurance_provider:
 			self.insurance_provider = row.insurance_provider
@@ -83,10 +118,26 @@ class Appointment(Document):
 			self.insurance_card = row.insurance_card
 		if not self.insurance_notes:
 			self.insurance_notes = row.insurance_notes
-		if self.payment_method in (None, "", "Cash") and row.insurance_provider:
+		if self.payment_method in (None, "", "Cash") and (row.insurance_company or row.insurance_provider):
 			# Only nudge new docs toward Insurance; don't override explicit Cash.
 			if self.is_new() and not self.get_doc_before_save():
 				self.payment_method = "Insurance"
+		self.apply_company_coverage_defaults()
+
+	def apply_company_coverage_defaults(self):
+		"""Visit keeps its own coverage snapshot; fall back to the company's default terms."""
+		if not self.insurance_company or self.insurance_coverage_type:
+			return
+		terms = frappe.db.get_value(
+			"Insurance Company",
+			self.insurance_company,
+			["coverage_type", "coverage_percent", "coverage_amount"],
+			as_dict=True,
+		)
+		if terms:
+			self.insurance_coverage_type = terms.coverage_type or "Percent"
+			self.insurance_coverage_percent = terms.coverage_percent
+			self.insurance_coverage_amount = terms.coverage_amount
 
 	def calculate_billing(self):
 		price = flt(self.consultation_price)
@@ -98,11 +149,28 @@ class Appointment(Document):
 			amount = price * percent / 100.0
 		amount = max(0.0, min(amount, price))
 		self.discount_amount = amount
-		self.amount_due = price - amount
+		after_discount = price - amount
+
+		covered = 0.0
+		if self.payment_method in ("Insurance", "Mixed") and self.insurance_company:
+			if self.insurance_coverage_type == "Fixed Amount":
+				covered = flt(self.insurance_coverage_amount)
+			else:
+				covered = after_discount * min(max(flt(self.insurance_coverage_percent), 0), 100) / 100.0
+			cap = flt(frappe.db.get_value("Insurance Company", self.insurance_company, "max_visit_amount"))
+			if cap:
+				covered = min(covered, cap)
+		covered = max(0.0, min(covered, after_discount))
+		self.insurance_covered = covered
+		# amount_due is what the patient pays at the desk; the insurer owes insurance_covered.
+		self.amount_due = after_discount - covered
 
 	def validate_insurance_fields(self):
-		if self.payment_method in ("Insurance", "Mixed") and not self.insurance_provider:
-			frappe.throw(_("Insurance provider is required when payment method is {0}").format(self.payment_method))
+		if self.payment_method in ("Insurance", "Mixed") and not (self.insurance_company or self.insurance_provider):
+			frappe.throw(_("Choose the insurance company when payment method is {0}").format(self.payment_method))
+		if self.insurance_company and self.has_value_changed("insurance_company"):
+			if not frappe.db.get_value("Insurance Company", self.insurance_company, "is_active"):
+				frappe.throw(_("This insurance company is not active"))
 		if flt(self.discount_percent) < 0 or flt(self.discount_percent) > 100:
 			frappe.throw(_("Discount % must be between 0 and 100"))
 
@@ -112,6 +180,12 @@ class Appointment(Document):
 
 		if paid < 0:
 			frappe.throw(_("Amount paid cannot be negative"))
+		before = self.get_doc_before_save()
+		paid_unchanged = bool(before) and flt(before.amount_paid) == paid
+		if paid > due and ((self.payment_status or "") == "Paid" or paid_unchanged):
+			# Insurance coverage can shrink the patient share below an amount already recorded.
+			paid = due
+			self.amount_paid = paid
 		if paid > due:
 			frappe.throw(_("Amount paid cannot exceed amount due"))
 

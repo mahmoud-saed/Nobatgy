@@ -174,3 +174,76 @@ def update_appointment(
 		"notes": doc.notes,
 		"queue_status": doc.queue_status,
 	}
+
+
+INTAKE_FIELDS = (
+	"chief_complaint",
+	"intake_notes",
+	"bp_systolic",
+	"bp_diastolic",
+	"pulse",
+	"respiratory_rate",
+	"temperature",
+	"spo2",
+	"blood_sugar",
+	"weight",
+	"height",
+)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_intake(appointment: str, values: dict | str) -> dict:
+	"""Reception / nurse (or the doctor) records the chief complaint and vitals before the consultation."""
+	roles = set(frappe.get_roles())
+	if not roles.intersection(
+		{"System Manager", "Nobatgy Receptionist", "Nobatgy Clinic Admin", "Nobatgy Doctor"}
+	):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	doc = tenancy.get_tenant_doc("Appointment", appointment)
+	values = frappe.parse_json(values) if isinstance(values, str) else (values or {})
+	for key in INTAKE_FIELDS:
+		if key in values:
+			value = values[key]
+			doc.set(key, None if value in ("", None) else value)
+	_validate_vitals(doc)
+	doc.save()
+
+	# Keep a draft note's complaint in step so timelines / opinions show it.
+	note = frappe.db.get_value("Clinical Note", {"appointment": doc.name, "note_status": "Draft"}, "name")
+	if note and "chief_complaint" in values:
+		frappe.db.set_value("Clinical Note", note, "chief_complaint", doc.chief_complaint)
+	return intake_payload(doc)
+
+
+def _validate_vitals(doc) -> None:
+	ranges = {
+		"bp_systolic": (50, 260),
+		"bp_diastolic": (30, 160),
+		"pulse": (20, 250),
+		"respiratory_rate": (5, 80),
+		"temperature": (30, 45),
+		"spo2": (50, 100),
+		"blood_sugar": (20, 900),
+		"weight": (0.5, 400),
+		"height": (30, 250),
+	}
+	for field, (lo, hi) in ranges.items():
+		value = doc.get(field)
+		if value in (None, "", 0):
+			continue
+		if not lo <= float(value) <= hi:
+			frappe.throw(_("{0} looks wrong: {1}").format(_(doc.meta.get_label(field)), value))
+
+
+def intake_payload(doc) -> dict:
+	out = {f: doc.get(f) for f in INTAKE_FIELDS}
+	out.update(
+		{
+			"bmi": doc.get("bmi"),
+			"intake_by": doc.get("intake_by"),
+			"intake_by_name": frappe.db.get_value("User", doc.intake_by, "full_name") if doc.get("intake_by") else None,
+			"intake_on": str(doc.intake_on) if doc.get("intake_on") else None,
+			"notes": doc.get("notes"),
+		}
+	)
+	return out

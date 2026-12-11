@@ -5,8 +5,12 @@ import { SoftBadge } from '@/components/ui/Badge'
 import { ErrorBlock, LoadingBlock, PageHeader } from '@/components/ui/PageHeader'
 import { ShareModal } from '@/features/messaging/ShareModal'
 import { errMessage, unwrapMessage, useFrappeGetDoc, useFrappeGetDocList, useFrappePostCall, useFrappeUpdateDoc } from '@/lib/frappe'
-import { printUrl } from '@/lib/format'
 import type { MedicineHit } from '@/lib/types'
+import { dosageFor, MedicineFormModal } from '@/features/medicines/MedicineFormModal'
+import { InvestigationOrders, type InvestigationOrder } from '@/features/clinical/InvestigationOrders'
+import { InvestigationsPanel } from '@/features/doctor/InvestigationsPanel'
+import { IconPrinter, IconRx, IconFolder } from '@/components/ui/Icons'
+import { spaPath } from '@/lib/spa'
 
 import { t } from '@/lib/i18n'
 type RxItem = {
@@ -31,6 +35,7 @@ type Rx = {
 	prescription_date?: string
 	notes?: string
 	items?: RxItem[]
+	investigations?: InvestigationOrder[]
 }
 
 export function PrescriptionPage({
@@ -53,6 +58,7 @@ export function PrescriptionPage({
 	})
 
 	const [items, setItems] = useState<RxItem[]>([])
+	const [orders, setOrders] = useState<InvestigationOrder[]>([])
 	const [notes, setNotes] = useState('')
 	const [query, setQuery] = useState('')
 	const [hits, setHits] = useState<MedicineHit[]>([])
@@ -60,10 +66,12 @@ export function PrescriptionPage({
 	const [msg, setMsg] = useState<string | null>(null)
 	const [err, setErr] = useState<string | null>(null)
 	const [shareOpen, setShareOpen] = useState(false)
+	const [newMedicineOpen, setNewMedicineOpen] = useState(false)
 
 	useEffect(() => {
 		if (!data) return
 		setItems(data.items || [])
+		setOrders(data.investigations || [])
 		setNotes(data.notes || '')
 	}, [data])
 
@@ -91,6 +99,12 @@ export function PrescriptionPage({
 					timing: it.timing,
 					instructions: it.instructions,
 				})),
+				investigations: orders.map((o) => ({
+					investigation_type: o.investigation_type || 'Laboratory',
+					test_name: o.test_name,
+					urgent: o.urgent ? 1 : 0,
+					notes: o.notes,
+				})),
 				...extra,
 			})
 			await mutate()
@@ -105,13 +119,8 @@ export function PrescriptionPage({
 			...prev,
 			{
 				medicine: m.name,
-				medicine_name: m.brand_name || m.medicine_name || m.name,
-				route: 'Oral',
-				dose: '',
-				frequency: '',
-				duration: '',
-				timing: '',
-				instructions: '',
+				medicine_name: [m.brand_name || m.medicine_name || m.name, m.strength].filter(Boolean).join(' '),
+				...dosageFor(m),
 			},
 		])
 	}
@@ -129,9 +138,19 @@ export function PrescriptionPage({
 					{t("Patient")}
 				</Link>
 			) : null}
-			<a className="nb-btn-ghost" href={printUrl('Prescription', data.name, 'Prescription Print')} target="_blank" rel="noreferrer">
-				{t("Print")}
-			</a>
+			<button
+				type="button"
+				className="nb-btn-ghost"
+				disabled={saving}
+				onClick={() => {
+					const open = () => window.open(spaPath(`/print/rx/${encodeURIComponent(data.name)}`), '_blank', 'noopener')
+					if (approved) open()
+					else void save().then(open)
+				}}
+			>
+				<IconPrinter size={16} />
+				{t("Print prescription")}
+			</button>
 			{approved ? (
 				<button type="button" className="nb-btn-accent" onClick={() => setShareOpen(true)}>
 					{t("Share")}
@@ -185,14 +204,29 @@ export function PrescriptionPage({
 			) : null}
 
 			<div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-				<section className="nb-panel divide-y divide-surface-line overflow-hidden">
+				<div className="space-y-4">
+				<section className="nb-panel overflow-hidden">
+					<header className="flex items-center justify-between gap-3 border-b border-surface-line px-4 py-3">
+						<h2 className="flex items-center gap-2 font-bold text-brand">
+							<span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-lg font-bold text-white" aria-hidden>
+								℞
+							</span>
+							{t("Medicines")}
+							<span className="nb-chip bg-surface-muted text-ink/60">{items.length}</span>
+						</h2>
+						<IconRx size={18} className="text-ink/25" />
+					</header>
+					<div className="divide-y divide-surface-line">
 					{(items || []).length === 0 ? (
 						<p className="px-4 py-6 text-sm text-ink/45">{t("No medicines yet. Add from the catalogue.")}</p>
 					) : null}
 					{(items || []).map((item, idx) => (
 						<div key={`${item.medicine}-${idx}`} className="grid gap-2 p-4 sm:grid-cols-6">
 							<div className="flex items-center justify-between gap-2 sm:col-span-6">
-								<p className="font-semibold text-brand-deep">{item.medicine_name || item.medicine}</p>
+								<p className="flex items-center gap-2 font-semibold text-brand-deep">
+									<span className="tabular inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand/10 text-xs text-brand">{idx + 1}</span>
+									<span dir="auto">{item.medicine_name || item.medicine}</span>
+								</p>
 								{!approved ? (
 									<button
 										type="button"
@@ -213,7 +247,7 @@ export function PrescriptionPage({
 								] as const
 							).map(([key, label]) => (
 								<label key={key} className="text-sm sm:col-span-1">
-									<span className="nb-label mb-1 block">{label}</span>
+									<span className="nb-label mb-1 block">{t(label)}</span>
 									<input
 										className="nb-input"
 										disabled={approved}
@@ -237,15 +271,40 @@ export function PrescriptionPage({
 							</label>
 						</div>
 					))}
-					<label className="block p-4">
-						<span className="nb-label">{t("Notes")}</span>
-						<textarea className="nb-input mt-2" disabled={approved} value={notes} onChange={(e) => setNotes(e.target.value)} />
+					</div>
+				</section>
+
+				<section className="nb-panel overflow-hidden">
+					<header className="flex items-center justify-between gap-3 border-b border-surface-line px-4 py-3">
+						<h2 className="flex items-center gap-2 font-bold text-brand">
+							<span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-info-surface text-info-text">
+								<IconFolder size={16} />
+							</span>
+							{t("Requested tests & imaging")}
+							<span className="nb-chip bg-surface-muted text-ink/60">{orders.length}</span>
+						</h2>
+					</header>
+					<div className="p-4">
+						<InvestigationOrders orders={orders} onChange={setOrders} disabled={approved} />
+					</div>
+				</section>
+
+				<section className="nb-panel p-4">
+					<label className="block">
+						<span className="nb-label">{t("Advice & notes for the patient")}</span>
+						<textarea className="nb-input mt-2 min-h-[80px]" disabled={approved} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("e.g. Drink plenty of fluids, rest for 3 days…")} />
 					</label>
 				</section>
+				</div>
 
 				<aside className="space-y-3">
 					<div className="nb-panel p-4">
-						<p className="nb-label mb-2">{t("Add medicine")}</p>
+						<div className="mb-2 flex items-center justify-between gap-2">
+							<p className="nb-label">{t("Add medicine")}</p>
+							<button type="button" className="text-xs font-semibold text-accent hover:underline disabled:opacity-50" disabled={approved} onClick={() => setNewMedicineOpen(true)}>
+								{t("+ New medicine")}
+							</button>
+						</div>
 						<input className="nb-input mb-2" placeholder={t("Search catalogue")} disabled={approved} value={query} onChange={(e) => setQuery(e.target.value)} />
 						<label className="mb-2 flex items-center gap-2 text-sm">
 							<input type="checkbox" checked={favoritesOnly} onChange={(e) => setFavoritesOnly(e.target.checked)} />
@@ -255,8 +314,16 @@ export function PrescriptionPage({
 							{hits.map((m) => (
 								<li key={m.name} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-surface-muted">
 									<button type="button" className="flex-1 text-start text-sm" disabled={approved} onClick={() => addMedicine(m)}>
-										<span className="font-medium text-brand-deep">{m.brand_name || m.medicine_name || m.name}</span>
+										<span className="font-medium text-brand-deep">
+											{m.brand_name || m.medicine_name || m.name}
+											{m.strength ? <span className="ms-1 font-normal text-ink/55">{m.strength}</span> : null}
+										</span>
 										{m.generic_name ? <span className="block text-xs text-ink/45">{m.generic_name}</span> : null}
+										{m.default_dose || m.last_used?.dose ? (
+											<span className="block text-[11px] text-success-text">
+												{[dosageFor(m).dose, dosageFor(m).frequency, dosageFor(m).duration].filter(Boolean).join(' · ')}
+											</span>
+										) : null}
 									</button>
 									<button
 										type="button"
@@ -272,6 +339,14 @@ export function PrescriptionPage({
 								</li>
 							))}
 						</ul>
+						{query.trim().length >= 2 && hits.length === 0 && !approved ? (
+							<div className="mt-2 rounded-lg border border-dashed border-surface-line p-3 text-center">
+								<p className="text-xs text-ink/55">{t("Not in the catalogue?")}</p>
+								<button type="button" className="nb-btn-accent mt-2 w-full !py-1.5 text-xs" onClick={() => setNewMedicineOpen(true)}>
+									{t("Add “{name}” as a new medicine", { name: query.trim() })}
+								</button>
+							</div>
+						) : null}
 					</div>
 
 					<div className="nb-panel p-4">
@@ -301,7 +376,30 @@ export function PrescriptionPage({
 				</aside>
 			</div>
 
+			{data.patient ? (
+				<section className="mt-6 space-y-3">
+					<h2 className="flex items-center gap-2 text-base font-bold text-brand">
+						<IconFolder size={17} />
+						{t("Previous results & uploaded files")}
+					</h2>
+					<InvestigationsPanel patientId={data.patient} />
+				</section>
+			) : null}
+
 			<ShareModal open={shareOpen} onClose={() => setShareOpen(false)} doctype="Prescription" name={prescriptionId} />
+			{newMedicineOpen ? (
+				<MedicineFormModal
+					open
+					initialName={query.trim()}
+					onClose={() => setNewMedicineOpen(false)}
+					onSaved={(m) => {
+						setNewMedicineOpen(false)
+						addMedicine(m)
+						setQuery('')
+						setMsg(t("Medicine added to the clinic catalogue and this prescription"))
+					}}
+				/>
+			) : null}
 		</div>
 	)
 }

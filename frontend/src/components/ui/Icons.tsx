@@ -68,6 +68,9 @@ import {
 	Hourglass,
 	IdentificationBadge,
 	Crown,
+	Copy,
+	FolderOpen,
+	Funnel,
 } from '@phosphor-icons/react'
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number }
@@ -152,3 +155,6 @@ export const IconTrendDown = wrap(TrendDown)
 export const IconHourglass = wrap(Hourglass)
 export const IconBadge = wrap(IdentificationBadge)
 export const IconCrown = wrap(Crown)
+export const IconCopy = wrap(Copy)
+export const IconFolder = wrap(FolderOpen)
+export const IconFilter = wrap(Funnel)

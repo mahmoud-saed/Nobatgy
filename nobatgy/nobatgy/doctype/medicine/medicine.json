@@ -22,6 +22,14 @@
   "duplicate_review",
   "last_imported_on",
   "is_active",
+  "section_defaults",
+  "default_route",
+  "default_dose",
+  "default_frequency",
+  "column_break_defaults",
+  "default_duration",
+  "default_timing",
+  "default_instructions",
   "clinic"
  ],
  "fields": [
@@ -131,6 +139,46 @@
    "default": "1"
   },
   {
+   "fieldname": "section_defaults",
+   "fieldtype": "Section Break",
+   "label": "Default Dosage"
+  },
+  {
+   "fieldname": "default_route",
+   "fieldtype": "Select",
+   "label": "Route",
+   "options": "\nOral\nTopical\nInhalation\nInjection (IM)\nInjection (IV)\nInjection (SC)\nEye drops\nEar drops\nNasal\nRectal\nVaginal\nOther"
+  },
+  {
+   "fieldname": "default_dose",
+   "fieldtype": "Data",
+   "label": "Dose"
+  },
+  {
+   "fieldname": "default_frequency",
+   "fieldtype": "Data",
+   "label": "Frequency"
+  },
+  {
+   "fieldname": "column_break_defaults",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "default_duration",
+   "fieldtype": "Data",
+   "label": "Duration"
+  },
+  {
+   "fieldname": "default_timing",
+   "fieldtype": "Data",
+   "label": "Timing"
+  },
+  {
+   "fieldname": "default_instructions",
+   "fieldtype": "Small Text",
+   "label": "Instructions"
+  },
+  {
    "fieldname": "clinic",
    "fieldtype": "Link",
    "label": "Private To Clinic",
@@ -141,7 +189,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-12-10 12:00:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Medicine",

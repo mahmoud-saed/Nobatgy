@@ -18,6 +18,10 @@ import { DoctorsPage } from '@/features/admin/DoctorsPage'
 import { ServicesPage } from '@/features/admin/ServicesPage'
 import { SettingsPage } from '@/features/admin/SettingsPage'
 import { OnboardingPage } from '@/features/admin/OnboardingPage'
+import { MedicinesPage } from '@/features/medicines/MedicinesPage'
+import { PrescriptionPrint } from '@/features/print/PrescriptionPrint'
+import { OpinionPrint } from '@/features/print/OpinionPrint'
+import { InsuranceCompanyPage } from '@/features/insurance/InsuranceCompanyPage'
 
 export function AppRoutes() {
 	return (
@@ -70,6 +74,22 @@ export function AppRoutes() {
 					element={
 						<RoleGate area="services">
 							<ServicesPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="medicines"
+					element={
+						<RoleGate area="medicines">
+							<MedicinesPage />
+						</RoleGate>
+					}
+				/>
+				<Route
+					path="insurance/companies/:companyId"
+					element={
+						<RoleGate area="insurance">
+							<InsuranceCompanyPage />
 						</RoleGate>
 					}
 				/>
@@ -187,6 +207,8 @@ export function AppRoutes() {
 				/>
 				<Route path="*" element={<NotFoundPage />} />
 			</Route>
+			<Route path="print/rx/:prescriptionId" element={<PrescriptionPrint />} />
+			<Route path="print/opinion/:noteId" element={<OpinionPrint />} />
 			<Route path="login-redirect" element={<Navigate to="/" replace />} />
 		</Routes>
 	)

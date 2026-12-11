@@ -9,6 +9,7 @@ import { egp } from '@/lib/format'
 import { canResendBookingWhatsApp, type PatientReceptionSummary, type ReceptionRow } from '@/lib/types'
 
 import { t } from '@/lib/i18n'
+import { useIntakeLauncher } from '@/features/clinical/intake'
 type Props = {
 	open: boolean
 	patientId: string | null
@@ -36,6 +37,7 @@ export function PatientSidePanel({
 	onQueueLink,
 	onResendWhatsApp,
 }: Props) {
+	const intake = useIntakeLauncher()
 	const { data: raw, error, isLoading, mutate } = useFrappeGetCall<
 		PatientReceptionSummary | { message: PatientReceptionSummary }
 	>(
@@ -142,6 +144,29 @@ export function PatientSidePanel({
 								{t("WA:")} {appointment.patient_confirmation ? t(appointment.patient_confirmation) : '—'}
 								{appointment.last_wa_status ? ` · ${appointment.last_wa_status}` : ''}
 							</p>
+							<div className="mt-3 rounded-lg border border-accent/25 bg-paper px-3 py-2.5">
+								<p className="text-[11px] font-semibold text-accent">{t("Complaint & vital signs")}</p>
+								<p className="mt-0.5 text-sm text-ink/80">
+									{appointment.chief_complaint || (appointment.intake_on ? t("Vitals recorded") : t("Not recorded yet"))}
+								</p>
+								{appointment.bp_systolic || appointment.pulse || appointment.temperature ? (
+									<p className="tabular mt-1 text-xs text-ink/55" dir="ltr">
+										{[
+											appointment.bp_systolic ? `BP ${appointment.bp_systolic}/${appointment.bp_diastolic || '—'}` : '',
+											appointment.pulse ? `HR ${appointment.pulse}` : '',
+											appointment.temperature ? `${appointment.temperature}°C` : '',
+											appointment.weight ? `${appointment.weight} kg` : '',
+										]
+											.filter(Boolean)
+											.join(' · ')}
+									</p>
+								) : null}
+								{intake ? (
+									<button type="button" className="nb-btn-accent mt-2 w-full !py-1.5 text-xs" onClick={() => intake.open(appointment)}>
+										{appointment.intake_on || appointment.chief_complaint ? t("Edit") : t("+ Complaint & vitals")}
+									</button>
+								) : null}
+							</div>
 							<div className="mt-3 flex flex-wrap gap-2">
 								{onQueueLink ? (
 									<button

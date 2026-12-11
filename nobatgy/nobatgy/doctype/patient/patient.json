@@ -33,6 +33,7 @@
   "whatsapp_consent",
   "section_insurance",
   "has_insurance",
+  "insurance_company",
   "insurance_provider",
   "column_break_ins",
   "insurance_policy_number",
@@ -229,11 +230,20 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "insurance_company",
+   "fieldtype": "Link",
+   "label": "Insurance Company",
+   "options": "Insurance Company",
+   "depends_on": "eval:doc.has_insurance",
+   "in_standard_filter": 1
+  },
+  {
    "depends_on": "eval:doc.has_insurance",
    "fieldname": "insurance_provider",
-   "fieldtype": "Autocomplete",
-   "label": "Insurance Provider",
-   "options": "AXA\nAllianz\nBupa Egypt\nIntact\nMednet\nMedright\nMetLife\nMisr Insurance\nNextCare\nOther"
+   "fieldtype": "Data",
+   "label": "Insurance Provider Name",
+   "fetch_from": "insurance_company.company_name",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_ins",
@@ -301,7 +311,7 @@
  ],
  "idx": 0,
  "links": [],
- "modified": "2026-11-25 16:20:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Nobatgy",
  "name": "Patient",

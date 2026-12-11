@@ -205,6 +205,7 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 			"family_account",
 			"has_insurance",
 			"insurance_provider",
+			"insurance_company",
 			"insurance_coverage_type",
 			"insurance_coverage_percent",
 			"insurance_coverage_amount",
@@ -223,6 +224,8 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 		"payment_status",
 		"amount_due",
 		"amount_paid",
+		"insurance_covered",
+		"payment_method",
 		"is_walk_in",
 	]
 	on_date = today()
@@ -256,7 +259,32 @@ def get_patient_reception_summary(patient: str, limit: int = 5) -> dict[str, Any
 		},
 	)
 
+	doctor_names = {
+		d.name: d.doctor_name
+		for d in frappe.get_all("Doctor", filters={"clinic": clinic}, fields=["name", "doctor_name"])
+	}
+	for row in recent + upcoming:
+		row["doctor_name"] = doctor_names.get(row.doctor, row.doctor)
+
+	stats = frappe.db.sql(
+		"""select
+			sum(case when queue_status='Done' then 1 else 0 end) as total_visits,
+			max(case when queue_status='Done' then appointment_date end) as last_visit,
+			min(case when appointment_date >= %(today)s and queue_status in ('Booked','Waiting') then appointment_date end) as next_visit,
+			sum(case when queue_status not in ('Cancelled','No-show') then greatest(amount_due - amount_paid, 0) else 0 end) as outstanding_amount,
+			sum(amount_paid) as total_paid,
+			sum(ifnull(insurance_covered, 0)) as insurance_covered,
+			min(appointment_date) as first_visit
+		from `tabAppointment` where clinic=%(clinic)s and patient=%(patient)s""",
+		{"clinic": clinic, "patient": patient, "today": on_date},
+		as_dict=True,
+	)[0]
+	for key in ("last_visit", "next_visit", "first_visit"):
+		if stats.get(key):
+			stats[key] = str(stats[key])
+
 	return {
+		"stats": stats,
 		"contact": contact,
 		"family": family_svc.list_family_members(patient),
 		"recent_appointments": recent,

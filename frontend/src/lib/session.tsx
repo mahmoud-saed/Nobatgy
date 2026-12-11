@@ -77,6 +77,7 @@ export type NavArea =
 	| 'doctors'
 	| 'services'
 	| 'settings'
+	| 'medicines'
 	| 'my'
 
 type Ctx = {
@@ -92,9 +93,9 @@ const SessionCtx = createContext<Ctx | null>(null)
 
 /** Which areas each clinic role can open (admins/owners: everything). */
 const ROLE_AREAS: Record<ClinicRole, NavArea[]> = {
-	Owner: ['dashboard', 'reception', 'doctor', 'patients', 'insurance', 'appointments', 'messaging', 'reports', 'expenses', 'staff', 'doctors', 'services', 'settings'],
-	Admin: ['dashboard', 'reception', 'doctor', 'patients', 'insurance', 'appointments', 'messaging', 'reports', 'expenses', 'staff', 'doctors', 'services', 'settings'],
-	Doctor: ['dashboard', 'doctor', 'patients', 'appointments'],
+	Owner: ['dashboard', 'reception', 'doctor', 'patients', 'insurance', 'appointments', 'messaging', 'reports', 'expenses', 'staff', 'doctors', 'services', 'settings', 'medicines'],
+	Admin: ['dashboard', 'reception', 'doctor', 'patients', 'insurance', 'appointments', 'messaging', 'reports', 'expenses', 'staff', 'doctors', 'services', 'settings', 'medicines'],
+	Doctor: ['dashboard', 'doctor', 'patients', 'appointments', 'medicines', 'insurance'],
 	Receptionist: ['dashboard', 'reception', 'patients', 'insurance', 'appointments', 'messaging', 'expenses'],
 	Nurse: ['dashboard', 'reception', 'patients', 'appointments'],
 	Accountant: ['dashboard', 'reports', 'expenses', 'appointments', 'insurance'],
@@ -167,7 +168,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 				const allowed = ROLE_AREAS[role] || []
 				if (allowed.includes(area)) return true
 				// A receptionist/owner who also holds a doctor profile can consult.
-				if (area === 'doctor' && session.is_doctor) return true
+				if ((area === 'doctor' || area === 'medicines') && session.is_doctor) return true
 				return false
 			},
 		}

@@ -3,6 +3,13 @@ export type PaymentStatus = 'Unpaid' | 'Paid' | 'Partial'
 
 export type ReceptionRow = {
 	name: string
+	chief_complaint?: string | null
+	intake_on?: string | null
+	bp_systolic?: number | null
+	bp_diastolic?: number | null
+	pulse?: number | null
+	temperature?: number | null
+	weight?: number | null
 	patient: string
 	patient_name?: string
 	patient_mobile?: string
@@ -35,6 +42,7 @@ export type ReceptionRow = {
 export type BoardStatusFilter = 'Booked' | 'Waiting' | 'Inside' | 'Done' | 'closed' | null
 
 export type DoctorQueueRow = {
+	chief_complaint?: string | null
 	name: string
 	patient: string
 	patient_name?: string
@@ -87,15 +95,39 @@ export type VisitCompletionStatus = {
 	has_drafts: boolean
 }
 
+export type TimelineKind = 'visit' | 'note' | 'prescription' | 'investigation'
+
 export type TimelineEntry = {
+	kind?: TimelineKind
 	doctype: string
 	name: string
+	appointment?: string | null
 	date?: string
+	time?: string | null
 	status?: string
 	title?: string
 	summary?: string
 	doctor?: string
+	doctor_name?: string
 	file_url?: string | null
+	details?: {
+		price?: number
+		amount_due?: number
+		amount_paid?: number
+		insurance_covered?: number
+		payment_status?: string
+		payment_method?: string
+		insurance?: string | null
+		walk_in?: number
+		chief_complaint?: string | null
+		examination?: string | null
+		diagnosis?: string | null
+		treatment_plan?: string | null
+		follow_up_date?: string | null
+		items?: { medicine_name?: string; dose?: string; frequency?: string; duration?: string; route?: string; timing?: string }[]
+		category?: string
+		source?: string
+	}
 }
 
 export type PatientInvestigationRow = {
@@ -110,6 +142,7 @@ export type PatientInvestigationRow = {
 }
 
 export type ConsultationContext = {
+	intake?: import('@/features/clinical/intake').Intake | null
 	appointment: {
 		name: string
 		patient?: string
@@ -181,6 +214,8 @@ export type FamilyMember = {
 	patient_name?: string
 	relationship?: string
 	mobile?: string
+	sex?: string
+	dob?: string
 	is_self?: boolean
 	family?: string
 	family_title?: string
@@ -226,14 +261,33 @@ export type PatientReceptionSummary = {
 	outstanding_payments: number
 }
 
+export type MedicineDosage = {
+	route?: string | null
+	dose?: string | null
+	frequency?: string | null
+	duration?: string | null
+	timing?: string | null
+	instructions?: string | null
+}
+
 export type MedicineHit = {
 	name: string
 	brand_name?: string
 	brand_name_ar?: string
 	medicine_name?: string
 	generic_name?: string
+	strength?: string
+	dosage_form?: string
 	category?: string
 	is_favorite?: number | boolean
+	is_private?: boolean
+	default_route?: string | null
+	default_dose?: string | null
+	default_frequency?: string | null
+	default_duration?: string | null
+	default_timing?: string | null
+	default_instructions?: string | null
+	last_used?: MedicineDosage | null
 }
 
 /** Whether reception should offer WhatsApp booking resend for this row. */

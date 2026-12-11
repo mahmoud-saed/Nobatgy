@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { PaymentBadge, QueueBadge, SoftBadge, WhatsAppBadge } from '@/components/ui/Badge'
-import { IconClock, IconDots } from '@/components/ui/Icons'
+import { IconCheck, IconClock, IconDots, IconPulse } from '@/components/ui/Icons'
+import { useIntakeLauncher } from '@/features/clinical/intake'
 import { egp, fmtTime } from '@/lib/format'
 import { canResendBookingWhatsApp, type BoardStatusFilter, type QueueStatus, type ReceptionRow } from '@/lib/types'
 
@@ -218,6 +219,7 @@ function CardMenu({
 }) {
 	const [open, setOpen] = useState(false)
 	const ref = useRef<HTMLDivElement | null>(null)
+	const intake = useIntakeLauncher()
 
 	useEffect(() => {
 		if (!open) return
@@ -248,6 +250,18 @@ function CardMenu({
 					<Link to={`/patients/${row.patient}`} className={itemCls} onClick={() => setOpen(false)}>
 						{t("Patient profile")}
 					</Link>
+					{intake ? (
+						<button
+							type="button"
+							className={itemCls}
+							onClick={() => {
+								intake.open(row)
+								setOpen(false)
+							}}
+						>
+							{t("Complaint & vital signs")}
+						</button>
+					) : null}
 					{onEdit ? (
 						<button
 							type="button"
@@ -408,6 +422,9 @@ function VisitCard({
 }) {
 	const wa = whatsappStatus(row)
 	const action = primaryAction(colId)
+	const intake = useIntakeLauncher()
+	const intakeDone = !!(row.intake_on || row.chief_complaint)
+	const showIntake = !!intake && ['arriving', 'waiting', 'inside'].includes(colId)
 
 	return (
 		<article
@@ -473,6 +490,32 @@ function VisitCard({
 					</div>
 				</div>
 			</div>
+
+			{row.chief_complaint ? (
+				<p className="mt-2 line-clamp-2 rounded-md bg-accent/5 px-2 py-1 text-[11px] leading-snug text-ink/75" title={row.chief_complaint}>
+					{row.chief_complaint}
+				</p>
+			) : null}
+			{showIntake ? (
+				<button
+					type="button"
+					onMouseDown={(e) => e.stopPropagation()}
+					onClick={(e) => {
+						e.stopPropagation()
+						intake?.open(row)
+					}}
+					className={`mt-2 inline-flex w-full items-center justify-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+						intakeDone ? 'border-success/30 bg-success-surface text-success-text' : 'border-dashed border-accent/40 text-accent hover:bg-accent/5'
+					}`}
+				>
+					{intakeDone ? <IconCheck size={12} /> : <IconPulse size={12} />}
+					{intakeDone
+						? row.bp_systolic
+							? `${t('Vitals')} · ${row.bp_systolic}/${row.bp_diastolic || '—'}`
+							: t('Complaint recorded')
+						: t('+ Complaint & vitals')}
+				</button>
+			) : null}
 
 			<div className="mt-2 flex items-center gap-1 text-[11px] text-ink/50">
 				<IconClock size={11} className="shrink-0 opacity-60" />

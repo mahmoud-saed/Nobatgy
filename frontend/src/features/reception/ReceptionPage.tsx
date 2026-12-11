@@ -5,6 +5,7 @@ import { BookAppointmentModal } from '@/features/reception/BookAppointmentModal'
 import { EditAppointmentModal } from '@/features/reception/EditAppointmentModal'
 import { PatientSidePanel } from '@/features/reception/PatientSidePanel'
 import { PaymentModal } from '@/features/reception/PaymentModal'
+import { IntakeLauncherProvider } from '@/features/clinical/intake'
 import { columnIdsForBoard, QueueGlance, QueueKanban, showClosedLane } from '@/features/queue/QueueKanban'
 import { errMessage, unwrapMessage, useFrappeEventListener, useFrappeGetCall, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 import { copyText } from '@/lib/format'
@@ -156,6 +157,7 @@ export function ReceptionPage() {
 	})
 
 	return (
+		<IntakeLauncherProvider onSaved={() => void mutate()}>
 		<div>
 			<PageHeader
 				eyebrow={todayLabel}
@@ -327,5 +329,6 @@ export function ReceptionPage() {
 				onResendWhatsApp={(a) => void onResendWhatsApp(a)}
 			/>
 		</div>
+		</IntakeLauncherProvider>
 	)
 }

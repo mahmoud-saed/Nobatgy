@@ -70,6 +70,7 @@ _TENANT_SCOPED = (
 	"Doctor",
 	"Doctor Favorite Medicine",
 	"Family Account",
+	"Insurance Company",
 	"Investigation Upload Link",
 	"Medical Template",
 	"Patient",

@@ -12,7 +12,12 @@
     "copy-html-entry": "node ./scripts/copy-html-entry.mjs"
   },
   "dependencies": {
+    "@fontsource/aref-ruqaa": "5.2.5",
+    "@fontsource/aref-ruqaa-ink": "5.2.5",
+    "@fontsource/caveat": "5.2.5",
     "@fontsource/ibm-plex-sans-arabic": "5.2.5",
+    "@fontsource/nothing-you-could-do": "5.2.5",
+    "@fontsource/reenie-beanie": "5.2.5",
     "@phosphor-icons/react": "^2.1.10",
     "frappe-react-sdk": "^1.17.1",
     "geist": "^1.9.2",

@@ -156,6 +156,13 @@ def get_reception_board(doctor: str | None = None, on_date: str | None = None) -
 			"queue_number",
 			"is_walk_in",
 			"clinic",
+			"chief_complaint",
+			"intake_on",
+			"bp_systolic",
+			"bp_diastolic",
+			"pulse",
+			"temperature",
+			"weight",
 		],
 		order_by="appointment_time asc, queue_number asc, creation asc",
 		limit_page_length=500,
@@ -338,6 +345,8 @@ def get_doctor_board() -> dict:
 		"consultation_type_name",
 		"doctor",
 		"clinic",
+		"chief_complaint",
+		"intake_on",
 	]
 
 	current = frappe.get_all(

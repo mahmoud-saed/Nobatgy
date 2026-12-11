@@ -5,18 +5,17 @@ import { useConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ErrorBlock, LoadingBlock } from '@/components/ui/PageHeader'
 import { Tabs } from '@/components/ui/Tabs'
 import { ClinicalNotePage, PrescriptionPage, TimelinePage } from '@/features/clinical'
-import { InvestigationsPanel } from '@/features/doctor/InvestigationsPanel'
+import { IntakeModal, IntakeSummary } from '@/features/clinical/intake'
 import { errMessage, unwrapMessage, useFrappeGetCall, useFrappePostCall } from '@/lib/frappe'
 import type { ConsultationContext, VisitCompletionStatus } from '@/lib/types'
 
 import { t } from '@/lib/i18n'
-type TabId = 'overview' | 'note' | 'prescription' | 'investigations' | 'timeline'
+type TabId = 'overview' | 'note' | 'prescription' | 'timeline'
 
 const TABS: Array<{ id: TabId; label: string }> = [
 	{ id: 'overview', label: t("Overview") },
-	{ id: 'note', label: t("Note") },
-	{ id: 'prescription', label: t("Prescription") },
-	{ id: 'investigations', label: t("Investigations") },
+	{ id: 'note', label: t("Doctor's opinion") },
+	{ id: 'prescription', label: t("Prescription & tests") },
 	{ id: 'timeline', label: t("Timeline") },
 ]
 
@@ -29,7 +28,7 @@ function ageFromDob(dob?: string | null): string | null {
 	const m = today.getMonth() - d.getMonth()
 	if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age -= 1
 	if (age < 0) return null
-	return `${age}y`
+	return t('{n} yrs', { n: age })
 }
 
 function snippet(text?: string | null, max = 140): string | null {
@@ -43,7 +42,10 @@ export function ConsultationWorkspace() {
 	const { appointmentId = '' } = useParams()
 	const navigate = useNavigate()
 	const [searchParams, setSearchParams] = useSearchParams()
-	const tab = (searchParams.get('tab') as TabId) || 'overview'
+	const rawTab = searchParams.get('tab')
+	// Old links to the separate investigations tab now land on the combined prescription page.
+	const tab = ((rawTab === 'investigations' ? 'prescription' : rawTab) as TabId) || 'overview'
+	const [intakeOpen, setIntakeOpen] = useState(false)
 
 	const [error, setError] = useState<string | null>(null)
 	const [busy, setBusy] = useState(false)
@@ -192,6 +194,18 @@ export function ConsultationWorkspace() {
 	return (
 		<div>
 			{confirmDialog}
+			{intakeOpen && ctx ? (
+				<IntakeModal
+					appointment={appointmentId}
+					patientName={patientName}
+					initial={ctx.intake}
+					onClose={() => setIntakeOpen(false)}
+					onSaved={() => {
+						setIntakeOpen(false)
+						void mutate()
+					}}
+				/>
+			) : null}
 			{/* Persistent header */}
 			<section className="nb-panel mb-4 p-4 sm:p-5">
 				<div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -208,6 +222,12 @@ export function ConsultationWorkspace() {
 								<span className="tabular"> · #{ctx.appointment.queue_number}</span>
 							) : null}
 						</p>
+						{ctx?.intake?.chief_complaint ? (
+							<p className="mt-2 max-w-2xl rounded-lg bg-accent/5 px-3 py-1.5 text-sm text-ink/80">
+								<span className="font-semibold text-accent">{t("Complaint")}: </span>
+								{ctx.intake.chief_complaint}
+							</p>
+						) : null}
 						{historySnippet ? (
 							<p className="mt-2 max-w-2xl text-sm text-ink/70">
 								<span className="font-medium text-brand-deep">{t("History ·")} </span>
@@ -244,18 +264,17 @@ export function ConsultationWorkspace() {
 				<>
 					<div className="mb-4">
 						<Tabs
-							items={TABS.map((tItem) => ({
-								id: tItem.id,
-								label:
-									tItem.id === 'investigations' && ctx.investigation_count
-										? `${tItem.label} (${ctx.investigation_count})`
-										: tItem.label,
-							}))}
+							items={TABS.map((tItem) => ({ id: tItem.id, label: tItem.label }))}
 							value={tab}
 							onChange={(id) => setTab(id as TabId)}
 						/>
 					</div>
 
+					{tab === 'overview' ? (
+						<div className="mb-4">
+							<IntakeSummary intake={ctx.intake} onEdit={() => setIntakeOpen(true)} />
+						</div>
+					) : null}
 					{tab === 'overview' ? (
 						<section className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
 							<div className="nb-panel space-y-5 p-5">
@@ -355,23 +374,23 @@ export function ConsultationWorkspace() {
 									<p className="nb-label">{t("This visit")}</p>
 									<ul className="space-y-2 text-sm">
 										<li className="flex justify-between gap-3">
-											<span className="text-ink/55">{t("Note")}</span>
+											<span className="text-ink/55">{t("Doctor's opinion")}</span>
 											<button type="button" className="font-medium text-brand" onClick={() => setTab('note')}>
-												{ctx.clinical_note ? `${ctx.clinical_note.note_status || 'Draft'} · open` : t("Create / open")}
+												{ctx.clinical_note ? `${t(ctx.clinical_note.note_status || 'Draft')} · ${t('Open')}` : t("Create / open")}
 											</button>
 										</li>
 										<li className="flex justify-between gap-3">
 											<span className="text-ink/55">{t("Prescription")}</span>
 											<button type="button" className="font-medium text-brand" onClick={() => setTab('prescription')}>
 												{ctx.prescriptions?.[0]
-													? `${ctx.prescriptions[0].prescription_status || 'Draft'} · open`
+													? `${t(ctx.prescriptions[0].prescription_status || 'Draft')} · ${t('Open')}`
 													: t("Create / open")}
 											</button>
 										</li>
 										<li className="flex justify-between gap-3">
 											<span className="text-ink/55">{t("Investigations")}</span>
-											<button type="button" className="font-medium text-brand" onClick={() => setTab('investigations')}>
-												{ctx.investigation_count || 0} {t("· view")}
+											<button type="button" className="font-medium text-brand" onClick={() => setTab('prescription')}>
+												{t('{n} files', { n: ctx.investigation_count || 0 })}
 											</button>
 										</li>
 										<li className="flex justify-between gap-3">
@@ -431,8 +450,6 @@ export function ConsultationWorkspace() {
 							<PrescriptionPage prescriptionId={rxId} embedded />
 						)
 					) : null}
-
-					{tab === 'investigations' && ctx.patient?.name ? <InvestigationsPanel patientId={ctx.patient.name} /> : null}
 
 					{tab === 'timeline' && ctx.patient?.name ? (
 						<TimelinePage patientId={ctx.patient.name} embedded highlightAppointmentId={appointmentId} />

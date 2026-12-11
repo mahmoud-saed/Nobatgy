@@ -4,6 +4,8 @@ import { Modal } from '@/components/ui/Modal'
 import { errMessage, unwrapMessage, useFrappeGetDoc, useFrappeGetDocList, useFrappePostCall } from '@/lib/frappe'
 
 import { localized, t } from '@/lib/i18n'
+import { IntakeModal } from '@/features/clinical/intake'
+import { IconPulse } from '@/components/ui/Icons'
 type AppointmentDoc = {
 	name: string
 	patient?: string
@@ -15,6 +17,12 @@ type AppointmentDoc = {
 	consultation_type?: string
 	consultation_price?: number
 	notes?: string
+	chief_complaint?: string
+	intake_on?: string
+	bp_systolic?: number
+	bp_diastolic?: number
+	pulse?: number
+	temperature?: number
 	queue_status?: string
 }
 
@@ -44,7 +52,8 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 	const [busy, setBusy] = useState(false)
 	const [baseline, setBaseline] = useState<AppointmentDoc | null>(null)
 
-	const { data, isLoading, error: loadError } = useFrappeGetDoc<AppointmentDoc>('Appointment', appointmentId || '')
+	const { data, isLoading, error: loadError, mutate: reloadDoc } = useFrappeGetDoc<AppointmentDoc>('Appointment', appointmentId || '')
+	const [intakeOpen, setIntakeOpen] = useState(false)
 
 	const { call: updateAppointment } = useFrappePostCall('nobatgy.api.appointment.update_appointment')
 
@@ -213,10 +222,28 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 							<input className="nb-input" value={price} onChange={(e) => setPrice(e.target.value)} />
 						</label>
 						<label className="block text-sm sm:col-span-2">
-							<span className="mb-1 block font-medium">{t("Notes")}</span>
+							<span className="mb-1 block font-medium">{t("Booking notes (optional)")}</span>
 							<textarea className="nb-input min-h-[72px] resize-y" value={notes} onChange={(e) => setNotes(e.target.value)} />
 						</label>
 					</section>
+
+					<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/25 bg-accent/5 px-4 py-3">
+						<div className="flex min-w-0 items-center gap-2.5">
+							<span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
+								<IconPulse size={16} />
+							</span>
+							<div className="min-w-0">
+								<p className="text-sm font-bold text-brand">{t("Complaint & vital signs")}</p>
+								<p className="truncate text-[11px] text-ink/60">
+									{data?.chief_complaint || (data?.intake_on ? t("Vitals recorded") : t("Not recorded yet"))}
+									{data?.bp_systolic ? ` · ${data.bp_systolic}/${data.bp_diastolic || '—'}` : ''}
+								</p>
+							</div>
+						</div>
+						<button type="button" className="nb-btn-accent !py-1.5 text-xs" onClick={() => setIntakeOpen(true)}>
+							{data?.intake_on || data?.chief_complaint ? t("Edit") : t("+ Complaint & vitals")}
+						</button>
+					</div>
 
 					<label className="flex items-center gap-2 text-sm">
 						<input type="checkbox" checked={notifyPatient} onChange={(e) => setNotifyPatient(e.target.checked)} />
@@ -234,6 +261,18 @@ export function EditAppointmentModal({ open, appointmentId, onClose, onSaved }: 
 				</div>
 			) : null}
 		</Modal>
+			{intakeOpen && appointmentId ? (
+				<IntakeModal
+					appointment={appointmentId}
+					patientName={data?.patient_name}
+					onClose={() => setIntakeOpen(false)}
+					onSaved={() => {
+						setIntakeOpen(false)
+						// The save publishes a live queue update, so the board refreshes on its own.
+						void reloadDoc()
+					}}
+				/>
+			) : null}
 			{confirmDialog}
 		</>
 	)

@@ -16,6 +16,7 @@ import {
 	IconMessage,
 	IconPlus,
 	IconReceipt,
+	IconRx,
 	IconSettings,
 	IconShield,
 	IconStethoscope,
@@ -58,6 +59,7 @@ function buildNav(canAccess: (a: NavArea) => boolean): NavGroup[] {
 			title: t('Clinic'),
 			items: [
 				{ to: '/insurance', label: t('Insurance'), area: 'insurance', icon: IconShield },
+				{ to: '/medicines', label: t('Medicines'), area: 'medicines', icon: IconRx },
 				{ to: '/messaging', label: t('WhatsApp'), area: 'messaging', icon: IconMessage },
 				{ to: '/expenses', label: t('Expenses'), area: 'expenses', icon: IconReceipt },
 				{ to: '/reports', label: t('Reports'), area: 'reports', icon: IconChart },

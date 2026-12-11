@@ -6,6 +6,7 @@ import { errMessage, unwrapMessage, useFrappeGetDoc, useFrappePostCall } from '@
 import { copyText, egp } from '@/lib/format'
 
 import { t } from '@/lib/i18n'
+import { IntakeModal, IntakeSummary, type Intake } from '@/features/clinical/intake'
 type Appt = {
 	name: string
 	patient?: string
@@ -29,7 +30,7 @@ type Appt = {
 	no_show_recovery_sent_on?: string
 	insurance_provider?: string
 	notes?: string
-}
+} & Intake
 
 export function AppointmentDetailPage() {
 	const { appointmentId = '' } = useParams()
@@ -39,6 +40,7 @@ export function AppointmentDetailPage() {
 	const { call: getQueueLink } = useFrappePostCall('nobatgy.patient_services.queue_link.get_or_create_queue_link')
 	const [msg, setMsg] = useState<string | null>(null)
 	const [err, setErr] = useState<string | null>(null)
+	const [intakeOpen, setIntakeOpen] = useState(false)
 
 	async function run(fn: () => Promise<unknown>, ok?: string) {
 		setErr(null)
@@ -91,6 +93,22 @@ export function AppointmentDetailPage() {
 
 			{msg ? <p className="mb-3 text-sm text-brand">{msg}</p> : null}
 			{err ? <div className="mb-3"><ErrorBlock message={err} /></div> : null}
+
+			<div className="mb-4">
+				<IntakeSummary intake={data} onEdit={() => setIntakeOpen(true)} />
+			</div>
+			{intakeOpen ? (
+				<IntakeModal
+					appointment={data.name}
+					patientName={data.patient_name}
+					onClose={() => setIntakeOpen(false)}
+					onSaved={() => {
+						setIntakeOpen(false)
+						setMsg(t('Saved for the doctor'))
+						void mutate()
+					}}
+				/>
+			) : null}
 
 			<div className="grid gap-4 lg:grid-cols-3">
 				<section className="nb-panel space-y-3 p-4 lg:col-span-2">

@@ -75,6 +75,7 @@ def get_or_create_note_for_appointment(appointment: str) -> str:
 			"patient": appt.patient,
 			"doctor": appt.doctor,
 			"consultation_date": appt.appointment_date,
+			"chief_complaint": appt.get("chief_complaint"),
 			"note_status": "Draft",
 		}
 	)
@@ -205,6 +206,7 @@ def get_consultation_context(appointment: str) -> dict:
 			"is_walk_in": appt.is_walk_in,
 			"notes": appt.notes,
 		},
+		"intake": _intake(appt),
 		"patient": patient,
 		"clinical_note": clinical_note,
 		"prescriptions": prescriptions,
@@ -292,3 +294,125 @@ def save_handwriting(clinical_note: str, image_data: str) -> str:
 	)
 	frappe.db.set_value("Clinical Note", clinical_note, "handwriting_image", file_doc.file_url)
 	return file_doc.file_url
+
+
+def _intake(appt) -> dict:
+	from nobatgy.api.appointment import intake_payload
+
+	return intake_payload(appt)
+
+
+PRINT_CLINIC_FIELDS = [
+	"clinic_name",
+	"clinic_name_ar",
+	"specialty",
+	"logo",
+	"stamp",
+	"phone",
+	"whatsapp_number",
+	"address",
+	"city",
+	"governorate",
+	"working_days",
+	"opening_time",
+	"closing_time",
+	"print_header",
+	"print_footer",
+	"brand_color",
+]
+
+
+def _print_context(clinic: str, doctor: str | None, patient: str | None) -> dict:
+	"""Letterhead data shared by every printed document (روشتة, تقرير طبي)."""
+	clinic_row = frappe.db.get_value("Clinic", clinic, PRINT_CLINIC_FIELDS, as_dict=True)
+	for key in ("opening_time", "closing_time"):
+		if clinic_row.get(key) is not None:
+			clinic_row[key] = str(clinic_row[key])
+	doctor_row = (
+		frappe.db.get_value(
+			"Doctor",
+			doctor,
+			["doctor_name", "doctor_name_ar", "title_prefix", "specialty", "qualifications", "signature", "mobile"],
+			as_dict=True,
+		)
+		if doctor
+		else None
+	)
+	patient_row = (
+		frappe.db.get_value("Patient", patient, ["patient_name", "dob", "sex", "name"], as_dict=True) if patient else None
+	) or {}
+	if patient_row.get("dob"):
+		patient_row["dob"] = str(patient_row["dob"])
+	return {"clinic": clinic_row, "doctor": doctor_row, "patient": patient_row}
+
+
+@frappe.whitelist()
+def get_prescription_print(prescription: str) -> dict:
+	"""Everything the printed روشتة needs: clinic, doctor, patient, medicines, requested tests."""
+	clinic = tenancy.require_clinic()
+	rx = tenancy.get_tenant_doc("Prescription", prescription, clinic)
+
+	note = None
+	if rx.clinical_note or rx.appointment:
+		note_name = rx.clinical_note or frappe.db.get_value("Clinical Note", {"appointment": rx.appointment}, "name")
+		if note_name:
+			note = frappe.db.get_value("Clinical Note", note_name, ["diagnosis", "follow_up_date"], as_dict=True)
+			if note and note.get("follow_up_date"):
+				note["follow_up_date"] = str(note["follow_up_date"])
+
+	return {
+		**_print_context(clinic, rx.doctor, rx.patient),
+		"name": rx.name,
+		"status": rx.prescription_status,
+		"date": str(rx.prescription_date) if rx.prescription_date else None,
+		"notes": rx.notes,
+		"diagnosis": note.get("diagnosis") if note else None,
+		"follow_up_date": note.get("follow_up_date") if note else None,
+		"items": [
+			{
+				"medicine_name": i.medicine_name,
+				"route": i.route,
+				"dose": i.dose,
+				"frequency": i.frequency,
+				"duration": i.duration,
+				"timing": i.timing,
+				"instructions": i.instructions,
+			}
+			for i in rx.items or []
+		],
+		"investigations": [
+			{"investigation_type": i.investigation_type, "test_name": i.test_name, "urgent": i.urgent, "notes": i.notes}
+			for i in rx.investigations or []
+		],
+	}
+
+
+@frappe.whitelist()
+def get_note_print(clinical_note: str) -> dict:
+	"""Data for the handwritten medical report (تقرير طبي) of one visit."""
+	clinic = tenancy.require_clinic()
+	note = tenancy.get_tenant_doc("Clinical Note", clinical_note, clinic)
+	intake = {}
+	if note.appointment:
+		intake = (
+			frappe.db.get_value(
+				"Appointment",
+				note.appointment,
+				["chief_complaint", "bp_systolic", "bp_diastolic", "pulse", "temperature", "spo2", "blood_sugar", "weight"],
+				as_dict=True,
+			)
+			or {}
+		)
+	return {
+		**_print_context(clinic, note.doctor, note.patient),
+		"name": note.name,
+		"status": note.note_status,
+		"date": str(note.consultation_date) if note.consultation_date else None,
+		"chief_complaint": intake.get("chief_complaint") or note.chief_complaint,
+		"vitals": {k: intake.get(k) for k in ("bp_systolic", "bp_diastolic", "pulse", "temperature", "spo2", "blood_sugar", "weight")},
+		"examination": note.examination,
+		"diagnosis": note.diagnosis,
+		"medical_opinion": frappe.utils.strip_html(note.medical_opinion or "").strip() or None,
+		"treatment_plan": note.treatment_plan,
+		"follow_up_date": str(note.follow_up_date) if note.follow_up_date else None,
+	}

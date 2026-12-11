@@ -10,8 +10,9 @@ class Prescription(Document):
 	def validate(self):
 		self.title = f"{self.patient_name or self.patient} — {self.prescription_date}"
 		# Drafts may be opened empty from the consultation shell; Approved requires items.
-		if self.prescription_status != "Draft" and not self.items:
-			frappe.throw(frappe._("Add at least one medicine"))
+		if self.prescription_status != "Draft" and not self.items and not self.investigations:
+			frappe.throw(frappe._("Add at least one medicine or investigation"))
+		self.investigations = [row for row in (self.investigations or []) if (row.test_name or "").strip()]
 		for row in self.items or []:
 			if row.medicine and not row.medicine_name:
 				row.medicine_name = frappe.db.get_value("Medicine", row.medicine, "brand_name")

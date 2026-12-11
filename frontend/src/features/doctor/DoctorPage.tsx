@@ -465,6 +465,11 @@ function WaitingRow({
 					{formatTime(row.appointment_time)}
 					{row.consultation_type ? ` · ${row.consultation_type_name || row.consultation_type}` : ''}
 				</p>
+				{row.chief_complaint ? (
+					<p className="mt-1 line-clamp-1 text-xs text-accent" title={row.chief_complaint}>
+						{row.chief_complaint}
+					</p>
+				) : null}
 			</div>
 			<div className="flex shrink-0 flex-wrap gap-1.5">
 				{canCall ? (

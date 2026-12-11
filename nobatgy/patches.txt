@@ -5,6 +5,7 @@
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
 nobatgy.patches.v1_0.saas_multitenancy
+nobatgy.patches.v1_0.insurance_companies
 
 [post_fixture_sync]
 # Patches added in this section will be executed after fixtures and customizations

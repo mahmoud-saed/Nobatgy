@@ -14,7 +14,31 @@ class Patient(Document):
 		self.set_patient_name()
 		self.sync_phones()
 		self.mobile_normalized = normalize_egyptian_mobile(self.mobile) or ""
+		self.sync_insurance_company()
 		validate_no_duplicate_patient(self)
+
+	def sync_insurance_company(self):
+		"""Choosing a company adopts its default terms unless coverage was edited in the same save."""
+		if not self.has_insurance:
+			return
+		if not self.insurance_company or not self.has_value_changed("insurance_company"):
+			return
+		coverage_edited = not self.is_new() and any(
+			self.has_value_changed(f)
+			for f in ("insurance_coverage_type", "insurance_coverage_percent", "insurance_coverage_amount")
+		)
+		if coverage_edited:
+			return
+		terms = frappe.db.get_value(
+			"Insurance Company",
+			self.insurance_company,
+			["coverage_type", "coverage_percent", "coverage_amount"],
+			as_dict=True,
+		)
+		if terms:
+			self.insurance_coverage_type = terms.coverage_type or "Percent"
+			self.insurance_coverage_percent = terms.coverage_percent
+			self.insurance_coverage_amount = terms.coverage_amount
 
 	def set_patient_name(self):
 		parts = [self.first_name, self.middle_name, self.last_name]

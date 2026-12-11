@@ -173,10 +173,13 @@ def _blocked_shared_mobile_matches(
 	doc, mobile_matches: list[dict[str, Any]], clinic: str | None = None
 ) -> list[dict[str, Any]]:
 	"""Return mobile matches that violate uniqueness / family-share rules."""
+	doc_family = getattr(doc, "family_account", None) or None
 	if not shared_mobile_allowed(clinic):
+		# Members of the same family may always share one number (children, elderly parents).
+		if doc_family:
+			return [row for row in mobile_matches if row.get("family_account") != doc_family]
 		return list(mobile_matches)
 
-	doc_family = getattr(doc, "family_account", None) or None
 	blocked: list[dict[str, Any]] = []
 	for row in mobile_matches:
 		other_family = row.get("family_account")

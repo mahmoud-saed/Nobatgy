@@ -61,6 +61,7 @@ TENANT_DOCTYPES: tuple[str, ...] = (
 	"Doctor",
 	"Doctor Favorite Medicine",
 	"Family Account",
+	"Insurance Company",
 	"Investigation Upload Link",
 	"Medical Template",
 	"Patient",

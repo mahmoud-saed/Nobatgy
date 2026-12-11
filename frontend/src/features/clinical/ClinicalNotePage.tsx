@@ -7,9 +7,10 @@ import { Modal } from '@/components/ui/Modal'
 import { HandwritingPad } from '@/features/clinical/HandwritingPad'
 import { ShareModal } from '@/features/messaging/ShareModal'
 import { errMessage, useFrappeGetDoc, useFrappeGetDocList, useFrappePostCall, useFrappeUpdateDoc } from '@/lib/frappe'
-import { printUrl } from '@/lib/format'
 
 import { t } from '@/lib/i18n'
+import { spaPath } from '@/lib/spa'
+import { IconStethoscope } from '@/components/ui/Icons'
 type Note = {
 	name: string
 	patient?: string
@@ -28,13 +29,23 @@ type Note = {
 	follow_up_date?: string
 }
 
-const FIELDS: Array<{ key: keyof Note; label: string; rows?: number }> = [
-	{ key: 'chief_complaint', label: t("Chief complaint"), rows: 3 },
-	{ key: 'examination', label: t("Examination"), rows: 4 },
-	{ key: 'diagnosis', label: t("Diagnosis"), rows: 3 },
-	{ key: 'medical_opinion', label: t("Medical opinion"), rows: 6 },
-	{ key: 'treatment_plan', label: t("Treatment plan"), rows: 3 },
-	{ key: 'additional_notes', label: t("Additional notes"), rows: 3 },
+// The chief complaint and vitals are recorded at intake (visit overview); this page is the doctor's opinion only.
+const FIELD_GROUPS: Array<{ title: string; fields: Array<{ key: keyof Note; label: string; rows?: number; placeholder?: string }> }> = [
+	{
+		title: t("Examination & diagnosis"),
+		fields: [
+			{ key: 'examination', label: t("Examination"), rows: 4, placeholder: t("Findings on examination…") },
+			{ key: 'diagnosis', label: t("Diagnosis"), rows: 2, placeholder: t("Working / final diagnosis") },
+		],
+	},
+	{
+		title: t("Opinion & plan"),
+		fields: [
+			{ key: 'medical_opinion', label: t("Medical opinion"), rows: 5 },
+			{ key: 'treatment_plan', label: t("Treatment plan"), rows: 3 },
+			{ key: 'additional_notes', label: t("Additional notes"), rows: 2 },
+		],
+	},
 ]
 
 export function ClinicalNotePage({
@@ -63,7 +74,6 @@ export function ClinicalNotePage({
 	useEffect(() => {
 		if (!data) return
 		setDraft({
-			chief_complaint: data.chief_complaint,
 			examination: data.examination,
 			diagnosis: data.diagnosis,
 			medical_opinion: data.medical_opinion,
@@ -86,7 +96,8 @@ export function ClinicalNotePage({
 	}
 
 	function applyTemplate(tItem: { target_field?: string; body?: string }) {
-		const field = (tItem.target_field || 'additional_notes') as keyof Note
+		const target = tItem.target_field === 'chief_complaint' ? 'additional_notes' : tItem.target_field
+		const field = (target || 'additional_notes') as keyof Note
 		const prev = String(draft[field] || '')
 		const next = prev ? `${prev}\n${tItem.body || ''}` : tItem.body || ''
 		setDraft({ ...draft, [field]: next })
@@ -108,9 +119,18 @@ export function ClinicalNotePage({
 			<button type="button" className="nb-btn-ghost" onClick={() => setPadOpen(true)}>
 				{t("Handwriting")}
 			</button>
-			<a className="nb-btn-ghost" href={printUrl('Clinical Note', data.name, 'Medical Opinion')} target="_blank" rel="noreferrer">
-				{t("Print opinion")}
-			</a>
+			<button
+				type="button"
+				className="nb-btn-ghost"
+				disabled={saving}
+				onClick={() => {
+					const open = () => window.open(spaPath(`/print/opinion/${encodeURIComponent(data.name)}`), '_blank', 'noopener')
+					if (approved) open()
+					else void save().then(open)
+				}}
+			>
+				{t("Print medical report")}
+			</button>
 			{approved ? (
 				<button type="button" className="nb-btn-accent" onClick={() => setShareOpen(true)}>
 					{t("Share")}
@@ -164,18 +184,33 @@ export function ClinicalNotePage({
 			) : null}
 
 			<div className="grid gap-4 lg:grid-cols-[1fr_240px]">
-				<section className="nb-panel space-y-4 p-4 sm:p-5">
-					{FIELDS.map((f) => (
-						<label key={f.key} className="block">
-							<span className="nb-label">{f.label}</span>
-							<textarea
-								className="nb-input mt-2"
-								rows={f.rows || 3}
-								value={String(draft[f.key] || '')}
-								disabled={approved}
-								onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
-							/>
-						</label>
+				<section className="nb-panel space-y-6 p-4 sm:p-5">
+					<div className="flex items-start gap-3 rounded-xl bg-brand/5 px-4 py-3">
+						<span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand text-white">
+							<IconStethoscope size={16} />
+						</span>
+						<div>
+							<p className="font-bold text-brand">{t("Doctor's opinion")}</p>
+							<p className="text-xs text-ink/55">{t("Only the doctor writes here. The complaint and vital signs are in the visit overview.")}</p>
+						</div>
+					</div>
+					{FIELD_GROUPS.map((g) => (
+						<fieldset key={g.title} className="space-y-4">
+							<legend className="mb-1 text-xs font-bold uppercase text-accent">{g.title}</legend>
+							{g.fields.map((f) => (
+								<label key={f.key} className="block">
+									<span className="nb-label">{f.label}</span>
+									<textarea
+										className="nb-input mt-2 leading-7"
+										rows={f.rows || 3}
+										placeholder={f.placeholder}
+										value={String(draft[f.key] || '')}
+										disabled={approved}
+										onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+									/>
+								</label>
+							))}
+						</fieldset>
 					))}
 					<label className="block max-w-xs">
 						<span className="nb-label">{t("Follow-up date")}</span>

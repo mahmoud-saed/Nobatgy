@@ -6,6 +6,8 @@ import { todayISO } from '@/lib/format'
 import type { PatientSearchHit } from '@/lib/types'
 
 import { localized, t } from '@/lib/i18n'
+import { hasIntake, IntakeFields, intakeForCreate, type Intake } from '@/features/clinical/intake'
+import { IconCaretDown, IconPulse } from '@/components/ui/Icons'
 type DuplicateMatch = {
 	name: string
 	patient_name?: string
@@ -73,6 +75,8 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 	const [date, setDate] = useState(defaultDate || todayISO())
 	const [time, setTime] = useState('09:00:00')
 	const [notes, setNotes] = useState('')
+	const [intake, setIntake] = useState<Intake>({})
+	const [intakeOpen, setIntakeOpen] = useState(false)
 	const [firstName, setFirstName] = useState('')
 	const [mobile, setMobile] = useState('')
 	const [hits, setHits] = useState<PatientSearchHit[]>([])
@@ -118,6 +122,8 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 		setDupes(null)
 		setForceCreate(false)
 		setNotes('')
+		setIntake({})
+		setIntakeOpen(!!walkIn)
 		const prefill = splitSearchQuery(initialQuery)
 		setQuery(prefill.query)
 		setFirstName(prefill.firstName)
@@ -256,6 +262,7 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 				appointment_date: date,
 				appointment_time: time || undefined,
 				notes: notes.trim() || undefined,
+				...intakeForCreate(intake),
 				is_walk_in: walkIn ? 1 : 0,
 				queue_status: walkIn ? 'Waiting' : 'Booked',
 				payment_status: 'Unpaid',
@@ -447,8 +454,34 @@ export function BookAppointmentModal({ open, walkIn, defaultDate, initialQuery =
 							</label>
 						</>
 					) : null}
+					<div className="overflow-hidden rounded-xl border border-accent/25 sm:col-span-2">
+						<button
+							type="button"
+							onClick={() => setIntakeOpen((v) => !v)}
+							className="flex w-full items-center justify-between gap-3 bg-accent/5 px-4 py-3 text-start"
+							aria-expanded={intakeOpen}
+						>
+							<span className="flex items-center gap-2.5">
+								<span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
+									<IconPulse size={16} />
+								</span>
+								<span>
+									<span className="block text-sm font-bold text-brand">{t("Complaint & vital signs")}</span>
+									<span className="block text-[11px] text-ink/55">
+										{hasIntake(intake) ? intake.chief_complaint || t("Vitals recorded") : t("Recorded by reception or nursing before the consultation")}
+									</span>
+								</span>
+							</span>
+							<IconCaretDown size={16} className={`shrink-0 text-ink/40 transition ${intakeOpen ? 'rotate-180' : ''}`} />
+						</button>
+						{intakeOpen ? (
+							<div className="border-t border-accent/15 p-4">
+								<IntakeFields value={intake} onChange={setIntake} compact />
+							</div>
+						) : null}
+					</div>
 					<label className="block text-sm sm:col-span-2">
-						<span className="mb-1 block font-medium">{t("Notes (optional)")}</span>
+						<span className="mb-1 block font-medium">{t("Booking notes (optional)")}</span>
 						<textarea
 							className="nb-input min-h-[72px] resize-y"
 							placeholder={t("Anything the doctor or next receptionist should know")}
